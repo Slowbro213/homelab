@@ -3,6 +3,8 @@ kind: Application
 metadata:
   name: velero
   namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
   annotations:
     # After longhorn (-15), snapshot-controller (-6), and minio (-5) so the
     # Longhorn CSI driver, the VolumeSnapshot CRDs/VolumeSnapshotClass, and the
