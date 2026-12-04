@@ -50,7 +50,6 @@ spec:
     - https://dl.gitea.com/charts/
     - https://argoproj.github.io/argo-helm
     - https://nats-io.github.io/k8s/helm/charts/
-    - https://vmware-tanzu.github.io/helm-charts
   destinations:
     - server: https://kubernetes.default.svc
       namespace: argocd
@@ -98,8 +97,6 @@ spec:
       namespace: gitea-runners
     - server: https://kubernetes.default.svc
       namespace: nats
-    - server: https://kubernetes.default.svc
-      namespace: velero
     - server: https://kubernetes.default.svc
       namespace: pgadmin
   clusterResourceWhitelist:
@@ -184,10 +181,6 @@ spec:
       kind: RoleBinding
     - group: secrets.hashicorp.com
       kind: VaultConnection
-    - group: velero.io
-      kind: BackupStorageLocation
-    - group: velero.io
-      kind: VolumeSnapshotLocation
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject
