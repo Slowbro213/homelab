@@ -237,8 +237,10 @@ NIX_SSHOPTS="-i ~/.ssh/gentoo_deploy_ed25519 -o StrictHostKeyChecking=no" \
   one shot did not restart in time. Do not run these commands here. Recovery is only possible
   while the API server still has its watch cache warm (LIST works when GET fails —
   `kubectl get secrets -A -o json` is then the only copy), because the datastore is kine/**SQLite**
-  (`/var/lib/rancher/k3s/server/db/state.db`, not etcd) and Velero has no `Schedule`, so there is
-  no automatic backup of cluster state to fall back on.
+  (`/var/lib/rancher/k3s/server/db/state.db`, not etcd) and there is no backup of cluster state
+  or volumes to fall back on: Velero and Longhorn's backup target were removed on 2026-12-04
+  (commit `97c5ff1`) because their only endpoint, a workstation MinIO, is gone. Restore them from
+  that commit's parent once a backup target exists again.
 - Node-local quirks the flake pins (don't rediscover): `networking.enableIPv6=false` (WiFi has
   no IPv6 → image pulls resolve AAAA and fail); `--node-label node.longhorn.io/create-default-disk=true`
   on both nodes (else Longhorn has 0 capacity, no PVC schedules); `iscsiadm` symlinked into host
@@ -364,6 +366,13 @@ instead of a wall of raw output.
   `LimitRange` in `apps/security-baseline/resource-limits/<namespace>.yaml`, wired into
   `security-baseline/kustomization.yaml`, since this repo doesn't control what those app
   repos' manifests request.
+- Removing an `Application`: none carry `resources-finalizer.argocd.argoproj.io`, so deleting its
+  file orphans everything it deployed. Add the finalizer in one commit and wait for it to appear
+  on the live object, then delete the file in a later commit. Keep its `AppProject` permissions
+  (destination namespace, whitelisted kinds) until the Application is gone: AppProjects sync at
+  wave -100, before the root prunes the Application, and Argo's cascade skips anything the project
+  no longer permits. On 2026-12-04 that left Velero's whole namespace and CRDs behind, and only
+  its ClusterRoleBinding was deleted.
 - Since `selfHeal: true` is on everywhere, don't rely on manually patching live cluster state —
   any drift from what's in git gets reverted automatically. Encode the desired state in the
   manifest itself (comments in `apps/postgres/cluster.yaml` and
