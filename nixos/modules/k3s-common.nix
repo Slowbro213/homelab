@@ -28,6 +28,8 @@
     "d /usr/local/sbin 0755 root root - -"
     "L+ /usr/local/bin/iscsiadm  - - - - /run/current-system/sw/bin/iscsiadm"
     "L+ /usr/local/sbin/iscsiadm - - - - /run/current-system/sw/bin/iscsiadm"
+    "L+ /usr/local/bin/fstrim    - - - - /run/current-system/sw/bin/fstrim"
+    "L+ /usr/local/sbin/fstrim   - - - - /run/current-system/sw/bin/fstrim"
   ];
 
   # registries.yaml carries the registry-admin password (Zot requires auth for
