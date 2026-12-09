@@ -25,6 +25,11 @@ resources:
   - network-policies/cloudflare.yaml
   - network-policies/cloudflare-friend.yaml
   - network-policies/pgadmin.yaml
+  - network-policies/argocd.yaml
+  - network-policies/cnpg-system.yaml
+  - network-policies/kube-system.yaml
+  - network-policies/kyverno.yaml
+  - network-policies/tailscale.yaml
   - resource-limits/cntdwn.yaml
   - resource-limits/programmingclub.yaml
   - resource-limits/spyal.yaml
