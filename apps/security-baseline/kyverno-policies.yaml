@@ -17,22 +17,28 @@ spec:
                 - Pod
       validate:
         allowExistingViolations: true
-        message: Images must not use the mutable latest tag.
+        message: Images must have an explicit tag or digest and must not use the mutable latest tag.
         foreach:
           - list: request.object.spec.containers
             deny:
               conditions:
-                all:
+                any:
                   - key: "{{ contains(element.image, ':latest') }}"
                     operator: Equals
                     value: true
+                  - key: "{{ contains(element.image, '@') || contains(split(element.image, '/')[-1], ':') }}"
+                    operator: Equals
+                    value: false
           - list: request.object.spec.initContainers || `[]`
             deny:
               conditions:
-                all:
+                any:
                   - key: "{{ contains(element.image, ':latest') }}"
                     operator: Equals
                     value: true
+                  - key: "{{ contains(element.image, '@') || contains(split(element.image, '/')[-1], ':') }}"
+                    operator: Equals
+                    value: false
 ---
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
