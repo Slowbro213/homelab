@@ -23,6 +23,22 @@ in
     ];
   };
 
+  sops.secrets."vault-kms/access-key-id".sopsFile = ../secrets/vault-kms.yaml;
+  sops.secrets."vault-kms/secret-access-key".sopsFile = ../secrets/vault-kms.yaml;
+  sops.templates."vault-kms-credentials.yaml".content = ''
+    apiVersion: v1
+    kind: Secret
+    metadata:
+      name: vault-kms-credentials
+      namespace: vault
+    type: Opaque
+    stringData:
+      AWS_ACCESS_KEY_ID: "${config.sops.placeholder."vault-kms/access-key-id"}"
+      AWS_SECRET_ACCESS_KEY: "${config.sops.placeholder."vault-kms/secret-access-key"}"
+  '';
+  services.k3s.manifests.vault-kms-credentials.source =
+    config.sops.templates."vault-kms-credentials.yaml".path;
+
   # API server, kubelet metrics, servicelb/traefik ingress (live on both nodes today),
   # and node-exporter (hostNetwork, scraped cross-node by Prometheus).
   networking.firewall.allowedTCPPorts = [ 6443 10250 80 443 9100 ];

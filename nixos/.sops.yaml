@@ -12,3 +12,6 @@ creation_rules:
   - path_regex: secrets/hosts/tux\.yaml$
     key_groups:
       - age: [*ws, *tux]
+  - path_regex: secrets/vault-kms\.yaml$
+    key_groups:
+      - age: [*ws, *cachyos]

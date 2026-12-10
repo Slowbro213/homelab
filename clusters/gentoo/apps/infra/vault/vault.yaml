@@ -45,6 +45,14 @@ spec:
         server:
           affinity: ""
 
+          extraSecretEnvironmentVars:
+            - envName: AWS_ACCESS_KEY_ID
+              secretName: vault-kms-credentials
+              secretKey: AWS_ACCESS_KEY_ID
+            - envName: AWS_SECRET_ACCESS_KEY
+              secretName: vault-kms-credentials
+              secretKey: AWS_SECRET_ACCESS_KEY
+
           volumes:
             - name: vault-internal-tls
               secret:
@@ -95,6 +103,12 @@ spec:
                 }
 
                 service_registration "kubernetes" {}
+
+                seal "awskms" {
+                  region     = "us-east-1"
+                  kms_key_id = "018bba0f-dea2-4258-9515-f3b5b71e0519"
+                  endpoint   = "https://vault-kms.thanas-papa-24.workers.dev"
+                }
 
           dataStorage:
             enabled: true
