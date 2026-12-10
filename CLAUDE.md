@@ -294,9 +294,10 @@ instead of a wall of raw output.
   exits with `error fetching AWS KMS wrapping key information` and CrashLoops until it can reach
   it; no manual step is needed once it can.
 - The five Shamir shares are now **recovery keys**: they authorize `generate-root`, but they
-  **cannot unseal**. Only the Worker's `MASTER_KEYS` can, and its only copies are the Worker
-  secret and `.env` (nothing on the cluster). Lose both and Vault's data is unrecoverable, even
-  from a raft snapshot. Break-glass when Cloudflare is unavailable: run the Worker anywhere the
+  **cannot unseal**. Only the Worker's `MASTER_KEYS` can. Copies: the Worker secret, `.env`,
+  and `vault-kms-break-glass.env.age` (age-encrypted to the `ws` key only) in Google Drive and in
+  `~/vault-snapshots/`. Nothing on the cluster holds it. Lose all of them, or lose `.env` together
+  with the `ws` age key, and Vault's data is unrecoverable, even from a raft snapshot. Break-glass when Cloudflare is unavailable: run the Worker anywhere the
   pods can reach with the `.env` values (`npx wrangler dev --ip 0.0.0.0`), then point the seal
   `endpoint` at it. Kill switch: deleting the Worker or rotating its credentials stops every
   future unseal. A raft snapshot taken under the old Shamir seal just before the migration is at
