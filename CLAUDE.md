@@ -277,34 +277,35 @@ instead of a wall of raw output.
   store SSH include. For node operations, bypass that config explicitly:
   `ssh -F /dev/null -i ~/.ssh/id_ed25519 slowking@192.168.1.31`. Use the IPs above; run all
   cluster-wide `kubectl` commands on the control-plane node.
-- `.env` follows `.env.example` and contains `VAULT_ROOT_TOKEN` plus five Shamir shares. Vault
-  currently uses a 3-of-5 threshold. Keep `.env` mode `0600`; never print a share or pass one as
-  a shell/CLI argument. A nested `ssh -t` + `kubectl exec -it` can echo input even when both
-  outer and inner `stty -echo` are attempted.
-- Vault sealing is per pod. After the worker returns, `vault-0` may remain the unsealed raft
-  leader while `vault-1` starts sealed. Check each pod with
-  `kubectl -n vault exec <pod> -- env VAULT_SKIP_VERIFY=true vault status -format=json`;
-  the skip is needed for this diagnostic because the local listener certificate has no IP SAN.
-  To unseal a pod, keep a port-forward to that pod open on the control-plane node, then POST
-  each of three distinct shares as JSON on stdin to `/v1/sys/unseal`:
-
-  ```sh
-  # In one terminal, keep this SSH port-forward running:
-  ssh -F /dev/null -i ~/.ssh/id_ed25519 slowking@192.168.1.31 \
-    'kubectl -n vault port-forward pod/vault-1 18200:8200 --address 127.0.0.1'
-
-  # In another workstation terminal; repeat for shares 2 and 3:
-  set -a; source .env; set +a
-  python3 -c 'import json,os; print(json.dumps({"key":os.environ["VAULT_UNSEAL_KEY_1"]}))' \
-    | ssh -F /dev/null -i ~/.ssh/id_ed25519 slowking@192.168.1.31 \
-      'curl -ksS --max-time 20 -X PUT --data-binary @- https://127.0.0.1:18200/v1/sys/unseal'
-  ```
-
-  Do not enter shares through nested TTYs or put them in command arguments. Confirm the target
-  reports `sealed: false`, both Vault pods are Ready, `vault operator raft list-peers` shows a
-  leader and follower, and the Argo CD `vault` Application is `Synced/Healthy`. Unsealing uses
-  the existing shares; it is separate from rekeying. One share was echoed during the 2026-10-21
-  recovery; no shares were rotated, per the user's instruction.
+- `.env` follows `.env.example`: `VAULT_ROOT_TOKEN`, five Shamir shares, and `VAULT_KMS_*`
+  (the KMS Worker's SigV4 credentials and its `MASTER_KEYS`). Keep `.env` mode `0600`; never
+  print a value or pass one as a shell/CLI argument. Send tokens and shares to the Vault API as
+  JSON or headers on stdin through a port-forward on the control-plane node (start a background
+  `kubectl port-forward ... </dev/null` in that SSH session, or it consumes the piped stdin). A
+  nested `ssh -t` + `kubectl exec -it` can echo input even when `stty -echo` is attempted.
+- **Vault auto-unseals** (since 2026-12-10) through `seal "awskms"` pointed at a Cloudflare
+  Worker implementing the KMS subset Vault uses: repo `github.com/Slowbro213/vault-kms-worker`
+  (local `~/Github/vault-kms-worker`), endpoint `https://vault-kms.thanas-papa-24.workers.dev`.
+  Its credentials are the Secret `vault/vault-kms-credentials`, rendered by sops-nix on cachyos
+  (`nixos/secrets/vault-kms.yaml`, `nixos/modules/k3s-server.nix`) into k3s's auto-deploy
+  manifests; they can't come from VSO, which needs Vault unsealed first. Vault server egress is
+  limited to Cloudflare's published IPv4 ranges on 443 (`network-policies/vault.yaml`). If the
+  Worker is unreachable (internet down, or workers.dev moving to a new Cloudflare range), Vault
+  exits with `error fetching AWS KMS wrapping key information` and CrashLoops until it can reach
+  it; no manual step is needed once it can.
+- The five Shamir shares are now **recovery keys**: they authorize `generate-root`, but they
+  **cannot unseal**. Only the Worker's `MASTER_KEYS` can, and its only copies are the Worker
+  secret and `.env` (nothing on the cluster). Lose both and Vault's data is unrecoverable, even
+  from a raft snapshot. Break-glass when Cloudflare is unavailable: run the Worker anywhere the
+  pods can reach with the `.env` values (`npx wrangler dev --ip 0.0.0.0`), then point the seal
+  `endpoint` at it. Kill switch: deleting the Worker or rotating its credentials stops every
+  future unseal. A raft snapshot taken under the old Shamir seal just before the migration is at
+  `~/vault-snapshots/pre-awskms-20261210-231224.snap` on the workstation.
+- Check each pod with `kubectl -n vault exec <pod> -- env VAULT_SKIP_VERIFY=true vault status -format=json`
+  (the skip is needed because the listener certificate has no IP SAN). Expect `type: awskms`,
+  `recovery_seal: true`, `sealed: false`. With two raft voters, stopping one loses quorum; after
+  restarting a pod, wait for a leader (`is_self: true` on one pod) before `step-down` or other
+  HA operations.
 - After the 2026-10-21 tux recovery, both k3s nodes, all Argo CD Applications, all controllers,
   both Vault replicas, and active Longhorn volumes recovered. A focused health pass had no
   failures. The full pass also reported fresh container restarts and Warning events from the
