@@ -35,6 +35,15 @@ spec:
         kubeEtcd:
           enabled: false
 
+        kubelet:
+          serviceMonitor:
+            cAdvisorInterval: 60s
+
+        kubeApiServer:
+          serviceMonitor:
+            # KubeAggregatedAPIErrors evaluates an increase over one minute.
+            interval: 30s
+
         grafana:
           resources:
             requests:
@@ -96,6 +105,10 @@ spec:
             enabled: false
 
         prometheus-node-exporter:
+          prometheus:
+            monitor:
+              # NodeNetworkInterfaceFlapping needs more than two samples in two minutes.
+              interval: 30s
           securityContext:
             fsGroup: 65534
             runAsGroup: 65534
@@ -116,6 +129,7 @@ spec:
 
         prometheus:
           prometheusSpec:
+            scrapeInterval: 60s
             retention: 7d
             retentionSize: 8GB
             resources:

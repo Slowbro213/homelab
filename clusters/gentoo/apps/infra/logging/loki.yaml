@@ -67,6 +67,12 @@ spec:
 
           limits_config:
             retention_period: 168h
+            deletion_mode: disabled
+
+          compactor:
+            working_directory: /var/loki/compactor
+            retention_enabled: true
+            delete_request_store: s3
 
           rulerConfig:
             enable_api: true
