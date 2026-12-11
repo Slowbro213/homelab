@@ -7,6 +7,8 @@ metadata:
     app.kubernetes.io/name: gitea-runner
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app.kubernetes.io/name: gitea-runner
@@ -38,6 +40,30 @@ spec:
         seccompProfile:
           type: RuntimeDefault
 
+      initContainers:
+        - name: clear-stale-containers
+          image: registry.gentoo.lan/infra/gitea-runner-tools:0.3.0
+          imagePullPolicy: IfNotPresent
+          command: ["buildah", "rm", "--all"]
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: Localhost
+              localhostProfile: gitea-runner-buildah.json
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: containers-storage
+              mountPath: /var/lib/containers
+            - name: containers-run
+              mountPath: /run/containers
+
       containers:
         - name: runner
           # act_runner + buildah (kaniko removed). Kaniko in host mode unpacked each build's
@@ -65,6 +91,8 @@ spec:
               value: chroot
             - name: STORAGE_DRIVER
               value: vfs
+            - name: BUILDAH_LAYERS
+              value: "true"
             - name: GITEA_RUNNER_REGISTRATION_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -108,19 +136,66 @@ spec:
             - name: data
               mountPath: /data
             # buildah's container storage (graphroot). vfs makes a full copy per layer, so it is
-            # disk-hungry; an emptyDir keeps it off the container's writable layer and it is
-            # discarded with the pod.
+            # disk-hungry; it lives on the buildah-cache PVC so cached layers survive pod restarts.
             - name: containers-storage
               mountPath: /var/lib/containers
+            - name: containers-run
+              mountPath: /run/containers
             - name: certs
               mountPath: /etc/ssl/certs/gentoo-ca.crt
               subPath: ca.crt
               readOnly: true
 
+        - name: cache-janitor
+          image: registry.gentoo.lan/infra/gitea-runner-tools:0.3.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              stamp=/var/lib/containers/cache-epoch
+              while :; do
+                [ -f "$stamp" ] || date +%s > "$stamp"
+                age=$(( $(date +%s) - $(cat "$stamp") ))
+                used=$(du -sm /var/lib/containers/storage 2>/dev/null | cut -f1)
+                if { [ "$age" -gt "$MAX_AGE_SECONDS" ] || [ "${used:-0}" -gt "$MAX_SIZE_MB" ]; } \
+                  && ctrs=$(buildah containers -q) && [ -z "$ctrs" ]; then
+                  echo "resetting buildah cache: age=${age}s size=${used}MB"
+                  buildah rmi --all --force && date +%s > "$stamp"
+                fi
+                sleep 3600
+              done
+          env:
+            - name: MAX_AGE_SECONDS
+              value: "604800"
+            - name: MAX_SIZE_MB
+              value: "40960"
+          securityContext:
+            runAsUser: 0
+            runAsGroup: 0
+            allowPrivilegeEscalation: false
+            seccompProfile:
+              type: Localhost
+              localhostProfile: gitea-runner-buildah.json
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: containers-storage
+              mountPath: /var/lib/containers
+            - name: containers-run
+              mountPath: /run/containers
+
       volumes:
         - name: data
           emptyDir: {}
         - name: containers-storage
+          persistentVolumeClaim:
+            claimName: buildah-cache
+        - name: containers-run
           emptyDir: {}
         - name: certs
           secret:
