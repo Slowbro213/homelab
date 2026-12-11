@@ -35,6 +35,10 @@ that points at them.
   `valuesObject` for Helm charts). A `kustomization.yaml` in these directories is what Argo CD
   actually applies when the source is manifests-only (not every `apps/<x>` dir has one — e.g.
   `apps/minio` and `apps/redis/manifests` are consumed directly, without kustomize).
+- `external/` — Terraform for what lives outside the cluster: the `thanaspapa.com` Cloudflare
+  zone, tunnel routes, Access and WAF rules (`external/cloudflare`), and the Tailscale policy and
+  DNS preferences (`external/tailscale`). Outside Argo CD's watched path; see
+  [External services](#external-services-external) below.
 
 ## The Argo CD `Application` pattern used throughout
 
@@ -356,6 +360,40 @@ instead of a wall of raw output.
 - Prometheus had pre-existing `KubeCPUOvercommit` and `KubeMemoryOvercommit` warnings;
   actual node use was below health-check thresholds. The retained old Postgres volume noted
   above remains untouched. No secrets, credentials, or encryption keys were rotated.
+
+## External services (`external/`)
+
+Two Terraform root modules manage what lives outside the cluster. They are applied by hand from
+the workstation; unlike `clusters/`, committing them deploys nothing.
+
+- `external/cloudflare` — the `thanaspapa.com` zone settings, DNS records, the `gentoo` tunnel's
+  ingress routes, the chess Access app and policy, and the two `vault-kms` rulesets. Not the
+  tunnel object or its token (Vault), not the `kms` record or the Worker (wrangler, in
+  `vault-kms-worker`), and nothing for `curepharm.org` (unrelated site in the same account).
+- `external/tailscale` — the tailnet policy (`policy.hujson`) and DNS preferences. Not devices
+  (the operator owns its own) and not OAuth clients (their secrets would land in state).
+
+State is in the R2 bucket `homelab-tfstate`, one key per stack. Credentials and the two values
+that must not be public in this repo (the Vault KMS access key ID and the chess Access emails)
+are in `external/secrets.yaml` (sops + age, `ws` key only), and reach Terraform as environment
+variables:
+
+```
+cd external/cloudflare      # or external/tailscale
+sops exec-env ../secrets.yaml 'terraform plan -out=tfplan'
+sops exec-env ../secrets.yaml 'terraform apply tfplan'
+```
+
+- Never change a Terraform-managed resource in the Cloudflare or Tailscale dashboard; the next
+  apply would silently revert it.
+- Run `terraform plan` before starting any change. An unexpected diff means someone edited a
+  dashboard, and it gets resolved first.
+- Always plan to a file and apply that file. Read every plan for replace/destroy before applying.
+- Never print `terraform show -json` or `terraform state pull` unfiltered: JSON output contains
+  the sensitive values in plaintext. Never `sops -d` the secrets file to stdout; set one key with
+  `printf '%s' "$v" | jq -R . | sops set --value-stdin ../secrets.yaml '["KEY"]'`.
+- Design, decisions, and the full project log:
+  `docs/superpowers/specs/2026-12-11-external-terraform-design.md`.
 
 ## Git commit conventions
 

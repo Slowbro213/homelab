@@ -1,6 +1,6 @@
 # Cloudflare and Tailscale under Terraform (`external/`)
 
-Date: 2026-12-11 · Status: approved design, not implemented · Plan:
+Date: 2026-12-11 · Status: implemented 2026-12-11 · Plan:
 [`docs/superpowers/plans/2026-12-11-external-terraform.md`](../plans/2026-12-11-external-terraform.md)
 
 This file is both the design and the running record of the project. Every phase appends an
@@ -484,3 +484,48 @@ Not part of this project:
   before switching Vault.
 - Differences from the plan: none. The independent API markers and the boolean expression
   comparison were added on top of the plan's checks.
+
+### 2026-12-11 — Wrap-up
+
+- Deleted `external/cloudflare/imports.tf` and `external/tailscale/imports.tf`. Every resource
+  is in state, so the import blocks had done their job; they stay in the history of the phase
+  commits. Both stacks planned `No changes.` without them.
+- CLAUDE.md:
+  - an `external/` bullet under Repository layout;
+  - a new `## External services (`external/`)` section, covering what each stack manages, what it
+    leaves out, how to run it with `sops exec-env`, and the working rules from this spec;
+  - the earlier phases had already updated the Networking bullets (HTTPS/HSTS, tunnel routes) and
+    the Vault auto-unseal paragraph (WAF rule, key rotation).
+- End to end:
+  - **Managed now, 19 resources.** `external/cloudflare` (17): five zone settings, the HSTS
+    security header, five tunnel CNAMEs, the google-site-verification TXT, the `gentoo` tunnel's
+    ingress, the chess Access policy and app, and the two `vault-kms` rulesets.
+    `external/tailscale` (2): the tailnet policy and the DNS preferences. State is in R2
+    (`homelab-tfstate`, one key per stack, lockfile locking, no versioning). Credentials and the
+    two non-public values are in `external/secrets.yaml` (sops + age).
+  - **Left out on purpose:**
+    - the tunnel object and its token (secret in state; the token lives in Vault);
+    - the `kms` record and the Worker (wrangler owns them);
+    - `curepharm.org` (unrelated site in the same account) and `epokaprogramming.com` (friend's
+      account);
+    - Tailscale devices (the operator owns them) and OAuth clients (secrets in state).
+  - **Method.** The HCL was prototyped read-only against the live APIs before the plan was
+    written, so every phase had an exact expected plan line. Each import ran as plan-to-file,
+    gate check, apply that file, then a re-plan that had to show `No changes.`
+  - **Gate exceptions.** The Risks section's "never apply a plan that changes anything during an
+    import phase" was met with three planned exceptions, each proven harmless before the apply:
+    - phase 2, the chess policy's `include`: sensitivity-only, `updated_at` and the tunnel config
+      version unchanged;
+    - phase 3, the Tailscale policy text: comment and blank lines removed, the policy JSON
+      identical before and after;
+    - phase 4, the WAF rule's `expression`: sensitivity-only, byte-identical by jq comparison,
+      ruleset `version` unchanged.
+
+    Nothing else changed on Cloudflare or Tailscale. No credential was rotated.
+  - **Verification at each step:** the public hostnames, chess's Access redirect, cloudflared
+    logs, the tagged devices, the Tailscale operator, Argo CD over Tailscale, and Vault's seal
+    (status before and after the apply, plus a 15-minute log window).
+  - **Open follow-ups:** see Follow-ups above. Lock the policy editor, tighten the allow-all
+    policy, put `operator-oauth` in Vault, run a scheduled drift plan. Rotating the Cloudflare
+    and Tailscale credentials that were pasted into the session transcript was suggested
+    earlier and is the user's call.
