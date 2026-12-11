@@ -1,0 +1,256 @@
+# Cloudflare and Tailscale under Terraform (`external/`)
+
+Date: 2026-12-11 · Status: approved design, not implemented
+
+This file is both the design and the running record of the project. Every phase appends an
+entry to the [Project log](#project-log) with what was done, what the plan showed, what went
+wrong, and how the result was verified, so the whole project can be retold from this file.
+
+## Problem
+
+The homelab's external network configuration exists only in two dashboards:
+
+- **Cloudflare (`thanaspapa.com`)**: the `gentoo` tunnel's hostname routes, the proxied DNS
+  records pointing at it, the chess Access app, the zone's HTTPS/HSTS settings, and the two
+  `vault-kms` WAF rules that gate Vault's auto-unseal.
+- **Tailscale (`tail27527e.ts.net`)**: the access policy (including the `tag:k8s*` owners the
+  Kubernetes operator depends on) and DNS preferences.
+
+None of it is versioned, reviewable, or reproducible. CLAUDE.md has to describe several of these
+as "out-of-band dashboard setting with no GitOps tracking", and publishing a new public app
+needs a manual dashboard step in addition to the in-repo manifests.
+
+## Goal and scope
+
+- **In scope:** Cloudflare resources for the `thanaspapa.com` zone and the tunnel/Access
+  objects that serve it; the Tailscale policy file and DNS preferences.
+- **Out of scope:**
+  - `curepharm.org` and everything else in the account that serves it (Workers `curepharm`
+    and `curepharm-fe`, R2 bucket `curepharm-images`, Access app "CurePharm Admin"). It is the
+    user's mother's website and unrelated to the homelab.
+  - `epokaprogramming.com`. It lives in a friend's Cloudflare account; only its tunnel
+    connector (`apps/cloudflared-friend/`) runs here.
+  - The `vault-kms` Worker and its `kms.thanaspapa.com` custom-domain record. Wrangler in
+    `github.com/Slowbro213/vault-kms-worker` owns them; Cloudflare marks the record
+    `read_only` with an `origin_worker_id`.
+  - The tunnel object itself and its connector token (token lives in Vault at
+    `secret/cloudflare/tunnel`, synced by VSO into `cloudflare/cloudflared-tunnel-token`).
+  - Tailscale devices. The 10 `tag:k8s` / `tag:k8s-operator` devices are created and removed
+    by the operator; user devices are enrolled by hand.
+  - The Tailscale operator's `operator-oauth` Secret (see [Follow-ups](#follow-ups)).
+- **Constraint:** no plan may change live behaviour while existing resources are being brought
+  in. Every import phase must end with `terraform plan` reporting **No changes**.
+
+## Inventory (2026-12-11)
+
+Read with the Cloudflare API (both the MCP connection and the new API token) and the Tailscale
+API (the new OAuth client). Read-only.
+
+| Resource | Live state | Owner after this project |
+| --- | --- | --- |
+| Zone settings | `always_use_https` on, `automatic_https_rewrites` on, `ssl` full, `min_tls_version` 1.2, `tls_1_3` on, `security_header` HSTS (max-age 15552000, includeSubDomains, preload, nosniff) | `external/cloudflare`, phase 1 |
+| DNS CNAMEs | `chess`, `cntdwn`, `git`, `pclub`, `spyal`, all proxied to the tunnel | `external/cloudflare`, phase 1 |
+| DNS TXT | apex `google-site-verification` | `external/cloudflare`, phase 1 |
+| DNS AAAA `kms` | Worker custom domain, `read_only` | wrangler (excluded) |
+| Tunnel `gentoo` | `2f301070-f52f-48cb-8270-11ab160f3a9c`, remotely managed, healthy | object and token excluded |
+| Tunnel ingress | the 5 hostnames above → `http://traefik.kube-system.svc.cluster.local:80`, catch-all `http_status:404` | `external/cloudflare`, phase 2 |
+| Access app `chess` | self-hosted, session 730h, one-time PIN as the only IdP | `external/cloudflare`, phase 2 |
+| Access policy `Chess owner` | reusable, allow, two email includes, used by 1 app | `external/cloudflare`, phase 2 |
+| Ruleset `http_request_firewall_custom` | 1 rule: "vault-kms: block anything that is not a SigV4 KMS call with Vault's access key ID" | `external/cloudflare`, phase 4 |
+| Ruleset `http_ratelimit` | 1 rule: "vault-kms: rate limit per IP" | `external/cloudflare`, phase 4 |
+| Tailscale policy file | Tailscale's default template: one allow-all grant; `tagOwners` `tag:k8s-operator: []`, `tag:k8s: [tag:k8s-operator]`; SSH `check` from `autogroup:member` to `autogroup:self` | `external/tailscale`, phase 3 |
+| Tailscale DNS | MagicDNS on; no nameservers, search paths, or split DNS | `external/tailscale`, phase 3 (preferences only) |
+| Tailscale setting `aclsExternallyManagedOn` | `false` | not managed (see Follow-ups) |
+
+Credentials tested the same day:
+
+- **Cloudflare API token:** reads every resource type above. It can also see `curepharm.org`
+  (accepted: Terraform only touches resources it declares). It has no R2 permission, which is
+  fine because state uses its own token. Import applies only write state, so write permissions
+  are first exercised by the first real change after phase 4.
+- **Tailscale OAuth client:** scopes `devices:core:read`, `devices:posture_attributes`,
+  `policy_file`, `dns`. Reading auth keys returns 403, as expected.
+
+## Decision record
+
+Each decision lists what was chosen, what was rejected, and why.
+
+1. **Tool: Terraform** (1.12.0, already on the workstation). Rejected OpenTofu, whose
+   native state encryption was the argument for it. Chosen because Terraform is the industry
+   standard. Consequence: state is stored unencrypted, which drives decision 7.
+2. **Scope: `thanaspapa.com` and the tailnet only.** See Goal and scope.
+3. **Directory: `external/`.** Top-level directories here are named after what they describe
+   (`clusters/`, `apps/`, and `nixos/` for the node OS). Rejected `terraform/` (names the tool;
+   "like calling `apps/` `yaml/`"), `cloud/` (suggests cloud compute), `network/` (confusable
+   with `apps/security-baseline/network-policies/`), `edge/`. Like `nixos/`, it is outside Argo
+   CD's watched path (`clusters/gentoo/apps`), so committing it deploys nothing.
+4. **Two root modules with separate state: `external/cloudflare/` and `external/tailscale/`.**
+   Rejected a single module. Why: blast radius. A Tailscale policy change and the WAF rules
+   guarding Vault's unseal never appear in the same plan, and either stack can be refreshed or
+   repaired without touching the other.
+5. **State: private R2 bucket `homelab-tfstate`, Terraform's S3 backend, one key per stack,
+   accessed with an R2 token limited to that bucket.** Rejected:
+   - in-cluster MinIO: it dies with the cluster, and the cluster has no backups since
+     2026-12-04;
+   - local state committed to git: the repo is public on GitHub, and state contains the
+     sensitive variables from decision 8.
+
+   If state is ever lost, nothing breaks: every managed resource can be imported again from the
+   committed code.
+6. **Credentials: `external/secrets.yaml`, sops + age, recipient `ws` only, with its own
+   `external/.sops.yaml`.** Terraform runs under `sops exec-env`, which puts the values into
+   the environment variables the providers and backend already read, so no credential appears
+   in code or state. Rejected:
+   - Vault: Vault's unseal depends on Cloudflare (the KMS Worker and its WAF rules). If a
+     Cloudflare change broke the unseal, the credentials needed to fix it would be locked in the
+     sealed Vault.
+   - the `carlpett/sops` Terraform provider: it decrypts into Terraform data, which lands in
+     state.
+   - adding the nodes as recipients: they never run Terraform.
+
+   Note: this adds another age-encrypted file to a public repo, which the PQC migration already
+   ranks as its first priority (`pqc-migration-project.md` in local Claude memory).
+7. **Never manage a resource whose state carries a secret.** This excludes the tunnel object
+   (tunnel secret), OAuth clients, and auth keys. Consequence of decision 1.
+8. **Values that must not be public go in as sensitive variables from the secrets file:** the
+   Vault KMS access key ID embedded in the WAF rule expression, and the two chess Access
+   emails. Account ID, zone ID, and tunnel ID are identifiers, not credentials, and are
+   committed.
+9. **Bringing resources in: `import` blocks plus `terraform plan -generate-config-out`,** then
+   the generated HCL is trimmed into the final files. Rejected `cf-terraforming` (extra tool,
+   Cloudflare only) and hand-written HCL (slower, more chance of a silent difference).
+10. **Applies are manual from the workstation and always use a saved plan:**
+    `terraform plan -out=tfplan`, review, `terraform apply tfplan`. Rejected CI applies for now.
+11. **Cloudflare token scope stays account-wide.** Narrowing it to `thanaspapa.com` was offered
+    and declined.
+
+## Design
+
+### Layout
+
+```
+external/
+├── .gitignore            .terraform/, tfplan, generated.tf
+├── .sops.yaml            creation rule: secrets.yaml → age [ws]
+├── secrets.yaml          sops-encrypted, flat keys (below)
+├── cloudflare/
+│   ├── versions.tf       required_version, provider pin, S3 backend (key cloudflare/terraform.tfstate)
+│   ├── variables.tf      account_id, zone_id, tunnel_id, sensitive vars
+│   ├── zone-settings.tf
+│   ├── dns.tf
+│   ├── tunnel.tf         ingress config only
+│   ├── access.tf
+│   ├── rulesets.tf
+│   └── .terraform.lock.hcl
+└── tailscale/
+    ├── versions.tf       provider pin, S3 backend (key tailscale/terraform.tfstate)
+    ├── policy.hujson     the policy file, without the template's comments
+    ├── acl.tf            tailscale_acl from file("policy.hujson")
+    ├── dns.tf
+    └── .terraform.lock.hcl
+```
+
+Resource types intended (confirmed against the pinned provider versions in phase 0):
+`cloudflare_zone_setting`, `cloudflare_dns_record`,
+`cloudflare_zero_trust_tunnel_cloudflared_config`, `cloudflare_zero_trust_access_application`,
+`cloudflare_zero_trust_access_policy`, `cloudflare_ruleset`, `tailscale_acl`,
+`tailscale_dns_preferences`.
+
+No explanatory comments in these files; reasoning goes in commit messages and this document.
+
+### Secrets file keys
+
+| Key | Read by |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Cloudflare provider |
+| `TAILSCALE_OAUTH_CLIENT_ID`, `TAILSCALE_OAUTH_CLIENT_SECRET` | Tailscale provider |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | S3 backend (R2 token for `homelab-tfstate`) |
+| `TF_VAR_vault_kms_access_key_id` | `rulesets.tf` |
+| `TF_VAR_chess_allowed_emails` | `access.tf` (HCL list literal) |
+
+Both stacks receive all keys. With one operator that is accepted.
+
+Running a stack:
+
+```
+cd external/cloudflare
+sops exec-env ../secrets.yaml 'terraform plan -out=tfplan'
+sops exec-env ../secrets.yaml 'terraform apply tfplan'
+```
+
+Never `sops -d` the file to stdout (see the 2026-12-10 cachyos host-key exposure); edit it with
+`sops ../secrets.yaml` or set single keys with `sops set`.
+
+### State backend
+
+S3 backend pointed at `https://78672f558d5cdf011519e9dc5f777314.r2.cloudflarestorage.com`, region `auto`, path-style
+addressing, and the AWS-only checks (credentials, region, account ID, checksum) disabled.
+`use_lockfile = true` if R2 accepts Terraform's conditional-write lock; verified in phase 0.
+Locking is a nicety with a single operator. Whether R2 keeps old state versions is checked in
+phase 0; if it does not, re-import is the recovery path.
+
+## Phases
+
+Every import phase uses the same gate: the import plan shows only imports
+(`N to import, 0 to add, 0 to change, 0 to destroy`); after applying it, `terraform plan` shows
+**No changes**. Any planned replace or destroy stops the phase.
+
+| Phase | Work | Verification | Doc updates |
+| --- | --- | --- | --- |
+| 0. Bootstrap | Create R2 bucket `homelab-tfstate` (via the Cloudflare connection). The user creates an R2 token (Object Read & Write, that bucket only) and types the key pair into the secrets file. Write `.sops.yaml`, `secrets.yaml`, backends, provider pins; `terraform init` both stacks; commit lock files. | Empty-config plan runs against both APIs and creates both state objects in R2; lockfile behaviour checked. | Log entry. |
+| 1. Zone settings and DNS | Import 6 zone settings and 6 DNS records. | Gate. `curl -sI http://git.thanaspapa.com` redirects to HTTPS; HTTPS response carries the HSTS header; the 5 hostnames resolve and serve. | CLAUDE.md Networking: `thanaspapa.com` HTTPS/HSTS move from "out-of-band" to `external/cloudflare` (`epokaprogramming.com` stays out-of-band). |
+| 2. Tunnel ingress and Access | Import the tunnel ingress config (tunnel referenced by ID) and the chess Access app and policy. | Gate. All 5 hostnames serve; `chess` still redirects to the Access login. | CLAUDE.md: hostname routing for the `gentoo` tunnel lives in `external/cloudflare`, not the dashboard; a new public app = ingress rule + CNAME in one commit. |
+| 3. Tailscale | Import the policy file and DNS preferences. `policy.hujson` is the live policy minus Tailscale's template comments. | Gate, except at most one in-place change to the policy text (comments removed); `tagOwners`, grants, and SSH rules identical. After apply: `tailscale status` still lists the 10 tagged devices; the operator logs no auth errors; a Tailscale Ingress (e.g. Argo CD) loads. | Log entry. |
+| 4. vault-kms rules | Import both zone ruleset entrypoints; the expression references `var.vault_kms_access_key_id`. | Gate. Both Vault pods report `type: awskms`, `sealed: false`; the Worker's 10-minute Encrypt/Decrypt pair continues. | CLAUDE.md: rotating the KMS access key ID now means updating `TF_VAR_vault_kms_access_key_id` and applying `external/cloudflare` before switching Vault. |
+| Wrap-up | — | — | CLAUDE.md section for `external/` (how to run, working rules); roadmap status; final log entry. |
+
+## Working rules (go into CLAUDE.md at wrap-up)
+
+- Never change a Terraform-managed resource in the Cloudflare or Tailscale dashboard; the next
+  apply would silently revert it.
+- Always plan to a file and apply that file. Read every plan for replace/destroy before applying.
+- Run `terraform plan` before starting any change; an unexpected diff means someone edited a
+  dashboard, and it gets resolved first.
+- Committing `external/` deploys nothing. Only `terraform apply` changes Cloudflare or
+  Tailscale.
+
+## Risks
+
+- **vault-kms rules.** A wrong apply blocks Vault's KMS calls, and Vault cannot unseal at its
+  next restart. Mitigation: last phase, zero-diff gate, Vault seal check after any change.
+- **Tailscale policy is one document.** An apply replaces it entirely. Dropping the
+  `tag:k8s-operator` owner breaks the operator's ability to create or refresh Tailscale Ingress
+  devices. Mitigation: phase 3 checks `tagOwners` field by field before applying.
+- **Generated config drift.** Cloudflare provider v5 import output can include computed or
+  default attributes that cause a diff. Mitigation: trim until the gate passes; never apply a
+  plan that changes anything during an import phase.
+- **State loss.** Recovered by re-importing.
+
+## Follow-ups
+
+Not part of this project:
+
+- Lock the Tailscale admin console's policy editor (`aclsExternallyManagedOn`); needs an OAuth
+  client with the feature-settings scope.
+- Tighten the Tailscale policy from its allow-all default, as a normal Terraform change.
+- The operator's `operator-oauth` Secret was created by hand and last restored by Velero on
+  2026-08-03; it is in neither git nor Vault.
+- Run `terraform plan` on a schedule (CI) to catch dashboard drift.
+- `epokaprogramming.com` (friend's account).
+
+## Project log
+
+### 2026-12-11 — Inventory and design
+
+- Picked up the roadmap entry "Tailscale and Cloudflare infrastructure as code".
+- Inventoried the live Cloudflare account and tailnet read-only (tables above). Found that the
+  account also holds `curepharm.org`, that `epokaprogramming.com` is in a different account,
+  that the `kms` record is Worker-owned and read-only, and that the Tailscale policy is still
+  the default template.
+- Found that the homelab repo is public on GitHub, which led to decision 8.
+- Found that the operator's `operator-oauth` Secret is untracked (Follow-ups).
+- The user created a Cloudflare API token and a Tailscale OAuth client; both were tested with
+  read-only calls, passing the values on stdin so they never appeared in command arguments or
+  output.
+- Decisions 1–11 agreed with the user. The directory name went through `terraform/` (rejected)
+  to `external/`.
