@@ -107,7 +107,7 @@ spec:
                 seal "awskms" {
                   region     = "us-east-1"
                   kms_key_id = "018bba0f-dea2-4258-9515-f3b5b71e0519"
-                  endpoint   = "https://vault-kms.thanas-papa-24.workers.dev"
+                  endpoint   = "https://kms.thanaspapa.com"
                 }
 
           dataStorage:

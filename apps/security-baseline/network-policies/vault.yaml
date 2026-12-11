@@ -142,7 +142,7 @@ spec:
         - protocol: TCP
           port: 8201
 
-    # KMS seal Worker (Cloudflare published IPv4 ranges)
+    # KMS seal Worker at kms.thanaspapa.com (Cloudflare published IPv4 ranges)
     - to:
         - ipBlock:
             cidr: 173.245.48.0/20

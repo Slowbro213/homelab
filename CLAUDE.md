@@ -285,20 +285,27 @@ instead of a wall of raw output.
   nested `ssh -t` + `kubectl exec -it` can echo input even when `stty -echo` is attempted.
 - **Vault auto-unseals** (since 2026-12-10) through `seal "awskms"` pointed at a Cloudflare
   Worker implementing the KMS subset Vault uses: repo `github.com/Slowbro213/vault-kms-worker`
-  (local `~/Github/vault-kms-worker`), endpoint `https://vault-kms.thanas-papa-24.workers.dev`.
-  Its credentials are the Secret `vault/vault-kms-credentials`, rendered by sops-nix on cachyos
+  (local `~/Github/vault-kms-worker`), endpoint `https://kms.thanaspapa.com` (a Workers custom
+  domain; `workers.dev` is disabled so the zone's WAF can't be bypassed). Two zone rules on
+  `thanaspapa.com` guard it: the WAF custom rule "vault-kms: block anything that is not a SigV4
+  KMS call with Vault's access key ID" (requires `POST /`, a `TrentService.DescribeKey|Encrypt|Decrypt`
+  target, and an `Authorization` header starting `AWS4-HMAC-SHA256 Credential=<VAULT_KMS_ACCESS_KEY_ID>/`)
+  and a rate limit of 20 requests / 10 s per IP. **Rotating the access key ID means editing that
+  WAF rule first**, or Vault's requests are blocked at the edge. The HMAC itself is still verified
+  only by the Worker. Its credentials are the Secret `vault/vault-kms-credentials`, rendered by sops-nix on cachyos
   (`nixos/secrets/vault-kms.yaml`, `nixos/modules/k3s-server.nix`) into k3s's auto-deploy
   manifests; they can't come from VSO, which needs Vault unsealed first. Vault server egress is
   limited to Cloudflare's published IPv4 ranges on 443 (`network-policies/vault.yaml`). If the
-  Worker is unreachable (internet down, or workers.dev moving to a new Cloudflare range), Vault
+  Worker is unreachable (internet down, or Cloudflare moving it to a new IP range), Vault
   exits with `error fetching AWS KMS wrapping key information` and CrashLoops until it can reach
-  it; no manual step is needed once it can.
+  it; no manual step is needed once it can. Vault also calls Encrypt+Decrypt every 10 minutes as a
+  seal health check, so the Worker's logs show a steady pair from the home IP.
 - The five Shamir shares are now **recovery keys**: they authorize `generate-root`, but they
   **cannot unseal**. Only the Worker's `MASTER_KEYS` can. Copies: the Worker secret, `.env`,
   and `vault-kms-break-glass.env.age` (age-encrypted to the `ws` key only) in Google Drive and in
   `~/vault-snapshots/`. Nothing on the cluster holds it. Lose all of them, or lose `.env` together
   with the `ws` age key, and Vault's data is unrecoverable, even from a raft snapshot. Break-glass when Cloudflare is unavailable: run the Worker anywhere the
-  pods can reach with the `.env` values (`npx wrangler dev --ip 0.0.0.0`), then point the seal
+  pods can reach with the `.env` values (`npx wrangler dev --ip 0.0.0.0 --infer-origin-from-routes=false`; without the flag every signature fails), then point the seal
   `endpoint` at it. Kill switch: deleting the Worker or rotating its credentials stops every
   future unseal. A raft snapshot taken under the old Shamir seal just before the migration is at
   `~/vault-snapshots/pre-awskms-20261210-231224.snap` on the workstation.
