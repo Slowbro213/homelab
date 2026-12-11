@@ -404,3 +404,39 @@ Not part of this project:
 - CLAUDE.md Networking: the `gentoo` tunnel's routes and CNAMEs live in `external/cloudflare`,
   and a new public app on `thanaspapa.com` is one entry in `local.tunnel_hostnames`; the friend's
   tunnel is still dashboard-routed.
+
+### 2026-12-11 — Phase 3: Tailscale
+
+- Starting plan for `external/tailscale`: `No changes.` Recorded the live policy as sorted JSON
+  through the API (OAuth client-credentials token, then `GET /api/v2/tailnet/-/acl` with
+  `Accept: application/json`). Top-level keys `grants`, `ssh`, `tagOwners`; `tagOwners` is
+  `{"tag:k8s":["tag:k8s-operator"],"tag:k8s-operator":[]}`.
+- Added `policy.hujson` (the live policy without Tailscale's template comments, tab-indented),
+  `acl.tf` (`tailscale_acl.this`, `acl = file("${path.module}/policy.hujson")`), `dns.tf`
+  (`tailscale_dns_preferences.this`, `magic_dns = true`) and `imports.tf` (IDs `acl` and
+  `dns_preferences`). All four identical to the prototype.
+- Before planning, proved the file is the same policy: stripping `//` lines and trailing commas
+  from `policy.hujson` and parsing it gave JSON identical to the live policy.
+- Import plan: `Plan: 2 to import, 0 to add, 1 to change, 0 to destroy.` The DNS preferences
+  import as a no-op; the one update is `tailscale_acl.this`. Two checks on that update:
+  - removing comment and blank lines from both the live policy text (71 lines, taken from the
+    plan's `before.acl`) and `policy.hujson` left them identical, so the update only drops
+    comments and blank lines;
+  - no `+` lines anywhere in the plan.
+- The live policy text from the plan is the rollback copy, kept outside the repo in the session
+  scratchpad as `tailscale-policy-before.hujson`. To undo: paste it into the admin console's
+  policy editor, then make `policy.hujson` match it. It is Tailscale's default template plus the
+  operator's `tagOwners`, so the template in the admin console's docs is a fallback copy.
+- `terraform apply tfplan` at 15:24:10Z: `Apply complete! Resources: 2 imported, 0 added,
+  1 changed, 0 destroyed.` Unlike phase 2 this was a real write: the policy text in Tailscale
+  is now `policy.hujson`. Re-plan: `No changes.` The live policy read back as JSON is identical
+  to the one recorded before.
+- Verification:
+  - all 10 tagged devices still connected to control (`argocd`, `authentik`, `gitea`,
+    `longhorn-system`, `minio`, `monitoring-alertmanager`, `monitoring-grafana`, `pgadmin`,
+    `vault` tailscale proxies as `tag:k8s`, and `tailscale-operator` as `tag:k8s-operator`);
+  - the operator logged no `error`/`unauthorized`/`forbidden` lines in the 10 minutes around
+    the apply;
+  - Argo CD answered `200` over Tailscale from the control-plane node.
+- Devices and OAuth clients stay out of Terraform: the operator creates and owns its devices,
+  and OAuth client secrets would land in state.
