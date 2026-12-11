@@ -29,3 +29,18 @@ import {
   to = cloudflare_dns_record.google_site_verification
   id = "${local.zone_id}/694ddab61a9893865bcf638bd960e964"
 }
+
+import {
+  to = cloudflare_zero_trust_tunnel_cloudflared_config.gentoo
+  id = "${local.account_id}/${local.tunnel_id}"
+}
+
+import {
+  to = cloudflare_zero_trust_access_policy.chess_owner
+  id = "${local.account_id}/756167ee-b5c1-4bb6-a44f-62595d001d12"
+}
+
+import {
+  to = cloudflare_zero_trust_access_application.chess
+  id = "accounts/${local.account_id}/bb1316da-b2f6-4c21-8389-b7e06dff8212"
+}

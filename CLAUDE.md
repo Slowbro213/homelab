@@ -120,8 +120,12 @@ authentik, image-updater, spyal, chess) need a restart.
   `clusters/gentoo/apps/tailscale/<app>.yaml` Application).
 - Public-facing services go through Cloudflare Tunnel (`apps/cloudflared/`, plus
   `apps/cloudflared-friend/` tunneling a separate domain for a friend). Both tunnels are
-  remotely managed (`TUNNEL_TOKEN`, no local ingress config), so hostname routing rules live in
-  each Cloudflare Zero Trust dashboard, not in this repo.
+  remotely managed (`TUNNEL_TOKEN`, no local ingress config). The `gentoo` tunnel's hostname
+  routes and their proxied CNAMEs on `thanaspapa.com` are managed by Terraform:
+  `external/cloudflare/tunnel.tf` and `dns.tf` both iterate over `local.tunnel_hostnames` in
+  `locals.tf`, so publishing a new app = add its label there, `terraform plan`, `terraform apply`
+  (plus its Ingress in the cluster). The chess Access app and policy are in `access.tf`. The
+  friend's tunnel is still routed in that account's Zero Trust dashboard.
 - Neither the Kubernetes manifests nor the in-cluster Traefik enforce HTTP→HTTPS redirects — no
   Middleware CRD, no HelmChartConfig override of k3s's bundled Traefik. That guarantee instead
   comes from Cloudflare's zone-level **"Always Use HTTPS"** setting, which is on for both

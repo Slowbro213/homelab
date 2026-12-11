@@ -372,3 +372,35 @@ Not part of this project:
   roadmap line by editing a copy of the index version and writing it back with
   `git update-index --cacheinfo`.
 - Nothing differed from the prototype.
+
+### 2026-12-11 — Phase 2: tunnel ingress and Access
+
+- Added `variables.tf` (`chess_allowed_emails`, `list(string)`, sensitive), `tunnel.tf` (the
+  `gentoo` tunnel's ingress: one rule per entry in `local.tunnel_hostnames` to Traefik, then the
+  `http_status:404` catch-all), `access.tf` (the "Chess owner" policy with
+  `connection_rules = { rdp = {} }`, and the `chess` self-hosted app pointing at it), and three
+  import blocks. All identical to the prototype.
+- Before planning, recorded three "untouched" markers from the API: policy `updated_at`
+  `2026-11-29T19:33:36Z`, app `updated_at` `2026-11-25T13:03:21Z`, tunnel configuration
+  `version` 7.
+- Import plan: `Plan: 3 to import, 0 to add, 1 to change, 0 to destroy.` The only diff lines:
+  ```
+    ~ update in-place
+    ~ resource "cloudflare_zero_trust_access_policy" "chess_owner" {
+        ~ include          = (sensitive value)
+  ```
+  with one "The value is unchanged" note. No `connection_rules` removal; the tunnel config and
+  the app imported without a diff.
+- `terraform apply tfplan`: `Apply complete! Resources: 3 imported, 0 added, 1 changed,
+  0 destroyed.` Terraform printed "Modifying... Modifications complete after 0s" for the policy.
+  That is the UI hook it emits for every update, so it doesn't by itself show an API call.
+- Proof that the update did not write to Cloudflare: `updated_at` in state is still
+  `2026-11-29T19:33:36Z`, and the three live markers read back identical (policy and app
+  `updated_at`, tunnel config `version` 7). Terraform core skips the provider when an update
+  only changes sensitivity marks and just rewrites the state. Re-plan: `No changes.`
+- Live checks: git, cntdwn, pclub, spyal `200`; chess `302` to
+  `https://thanaspapa.cloudflareaccess.com`. Both cloudflared pods logged no
+  "Updated to new configuration" and no `ERR` lines in the 20 minutes around the apply.
+- CLAUDE.md Networking: the `gentoo` tunnel's routes and CNAMEs live in `external/cloudflare`,
+  and a new public app on `thanaspapa.com` is one entry in `local.tunnel_hostnames`; the friend's
+  tunnel is still dashboard-routed.
