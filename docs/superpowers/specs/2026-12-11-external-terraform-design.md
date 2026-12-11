@@ -308,3 +308,42 @@ Not part of this project:
 - `sops set --value-stdin` expects a JSON value on stdin: `jq -R .` produces one, `jq -j` does
   not (it prints the string raw, without quotes).
 - Recorded the live baselines each phase is checked against (in the plan).
+
+### 2026-12-11 — Phase 0: state bucket, secrets, stacks
+
+- Created the R2 bucket `homelab-tfstate` through the Cloudflare API connection
+  (`POST /accounts/<id>/r2/buckets`). Automatic placement put it in `EEUR`, storage class
+  Standard, default jurisdiction. Checked that it is private: the public `r2.dev` URL is off and
+  it has no custom domain. Its only lifecycle rule is R2's default (abort incomplete multipart
+  uploads after 7 days), so nothing expires the state files.
+- The user created the R2 Account API token `terraform-state-homelab` in the dashboard: Object
+  Read & Write, restricted to `homelab-tfstate`, no expiry. The S3 backend needs only its
+  Access Key ID and Secret Access Key, not its `cfat_` token value.
+- Wrote `external/.gitignore`, `external/.sops.yaml` (age recipient `ws`, same key as
+  `nixos/.sops.yaml`) and an empty encrypted `external/secrets.yaml`
+  (`sops encrypt --filename-override secrets.yaml /dev/stdin`, run inside `external/` so sops
+  finds the creation rule).
+- Filled the secrets file with `sops set --value-stdin`, one key at a time, values on stdin as
+  JSON strings:
+  - `CLOUDFLARE_API_TOKEN`, `TAILSCALE_OAUTH_CLIENT_ID`, `TAILSCALE_OAUTH_CLIENT_SECRET`: the
+    credentials created on 2026-12-11, not rotated. The plan offered a typed-in-your-own-terminal
+    loop to keep values out of the session transcript; the user chose to paste them into the
+    session instead.
+  - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`: the R2 token's key pair (32 and 64 characters).
+  - `TF_VAR_vault_kms_access_key_id`: copied from `VAULT_KMS_ACCESS_KEY_ID` in `.env`.
+  - `TF_VAR_chess_allowed_emails`: read from the live chess Access policy with the stored token,
+    turned into a JSON list (2 entries).
+  - Checked by listing key names and value lengths only.
+- Wrote `versions.tf` for both stacks and ran `terraform init`: the S3 backend configured, and
+  it installed `cloudflare/cloudflare v5.30.0` and `tailscale/tailscale v0.30.0`. The lock files
+  pin those versions with their checksums.
+- An empty-config `terraform plan -out=tfplan` printed `No changes` in both stacks, then
+  `terraform apply tfplan` printed `Apply complete! Resources: 0 added, 0 changed, 0 destroyed.`
+  Each run printed "Acquiring state lock" and "Releasing state lock": R2 accepts the
+  conditional write behind `use_lockfile`, so locking stays on.
+- The bucket now holds exactly `cloudflare/terraform.tfstate` and `tailscale/terraform.tfstate`
+  (181 bytes each, empty state) and no leftover `.tflock`.
+- Versioning: `GET ?versioning` with the bucket token returns `AccessDenied` (the token has
+  object permissions only), `GET ?versions` returns `501 NotImplemented: ListObjectVersions not
+  implemented`, and the Cloudflare R2 API has no versioning endpoint. R2 keeps no old versions
+  of the state, so a lost or corrupted state file is recovered by re-importing, as planned.
