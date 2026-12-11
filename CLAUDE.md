@@ -295,11 +295,13 @@ instead of a wall of raw output.
   Worker implementing the KMS subset Vault uses: repo `github.com/Slowbro213/vault-kms-worker`
   (local `~/Github/vault-kms-worker`), endpoint `https://kms.thanaspapa.com` (a Workers custom
   domain; `workers.dev` is disabled so the zone's WAF can't be bypassed). Two zone rules on
-  `thanaspapa.com` guard it: the WAF custom rule "vault-kms: block anything that is not a SigV4
+  `thanaspapa.com` guard it, both managed by Terraform in `external/cloudflare/rulesets.tf`:
+  the WAF custom rule "vault-kms: block anything that is not a SigV4
   KMS call with Vault's access key ID" (requires `POST /`, a `TrentService.DescribeKey|Encrypt|Decrypt`
   target, and an `Authorization` header starting `AWS4-HMAC-SHA256 Credential=<VAULT_KMS_ACCESS_KEY_ID>/`)
-  and a rate limit of 20 requests / 10 s per IP. **Rotating the access key ID means editing that
-  WAF rule first**, or Vault's requests are blocked at the edge. The HMAC itself is still verified
+  and a rate limit of 20 requests / 10 s per IP. **Rotating the access key ID means updating
+  `TF_VAR_vault_kms_access_key_id` in `external/secrets.yaml` and applying `external/cloudflare`
+  first**, or Vault's requests are blocked at the edge. The HMAC itself is still verified
   only by the Worker. Its credentials are the Secret `vault/vault-kms-credentials`, rendered by sops-nix on cachyos
   (`nixos/secrets/vault-kms.yaml`, `nixos/modules/k3s-server.nix`) into k3s's auto-deploy
   manifests; they can't come from VSO, which needs Vault unsealed first. Vault server egress is

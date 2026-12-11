@@ -44,3 +44,13 @@ import {
   to = cloudflare_zero_trust_access_application.chess
   id = "accounts/${local.account_id}/bb1316da-b2f6-4c21-8389-b7e06dff8212"
 }
+
+import {
+  to = cloudflare_ruleset.firewall_custom
+  id = "zones/${local.zone_id}/52a71d772ab64ece9a561ed42f860a89"
+}
+
+import {
+  to = cloudflare_ruleset.ratelimit
+  id = "zones/${local.zone_id}/7ba5644490d6442ea364f29052f04874"
+}

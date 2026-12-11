@@ -440,3 +440,47 @@ Not part of this project:
   - Argo CD answered `200` over Tailscale from the control-plane node.
 - Devices and OAuth clients stay out of Terraform: the operator creates and owns its devices,
   and OAuth client secrets would land in state.
+
+### 2026-12-11 — Phase 4: vault-kms rulesets
+
+- Vault baseline at 15:26:16Z: starting plan `No changes.`; an unsigned `POST` to
+  `https://kms.thanaspapa.com/` got `403`; both pods `{"type":"awskms","recovery_seal":true,"sealed":false}`;
+  no `kms`/`seal` log lines with `error`/`fail`/`unhealthy` in the previous 20 minutes on
+  either pod.
+- Added `var.vault_kms_access_key_id` (string, sensitive) to `variables.tf`, `rulesets.tf`
+  (`cloudflare_ruleset.firewall_custom`, the block rule whose expression embeds the access key
+  ID, and `cloudflare_ruleset.ratelimit`, 20 requests / 10 s per IP and colo) and two import
+  blocks. All identical to the prototype.
+- Independent before-markers from the rulesets API: both rulesets at `version` `1` with one
+  rule each; `last_updated` `2026-12-11T08:14:07.458479Z` (firewall) and
+  `2026-12-11T08:14:08.367169Z` (rate limit).
+- Import plan: `Plan: 2 to import, 0 to add, 1 to change, 0 to destroy.` The only diff lines:
+  ```
+    ~ update in-place
+    ~ resource "cloudflare_ruleset" "firewall_custom" {
+        ~ rules        = [
+            ~ {
+                ~ expression        = (sensitive value)
+  ```
+  with one "The value is unchanged" note; the rate limit imported as a no-op. The plan's
+  `before` was `{"version":"1","last_updated":"2026-12-11T08:14:07Z"}`.
+- Extra check, because this rule gates Vault's unseal: compared the plan JSON's `before` and
+  `after` for the rule with jq, printing only booleans. The expression is byte-identical
+  (`expression_equal: true`, and action, description, enabled, expression and ref all equal).
+  It was not sensitive before and is sensitive after. So the update is sensitivity-only, like
+  the chess policy in phase 2.
+- `terraform apply tfplan` from 15:26:58Z to 15:27:01Z: `Apply complete! Resources: 2 imported,
+  0 added, 1 changed, 0 destroyed.`
+- No write to Cloudflare: state shows `version = "1"` and `last_updated = "2026-12-11T08:14:07Z"`,
+  and both rulesets read back from the API identical to the before-markers. Re-plan:
+  `No changes.` An unsigned `POST` still got `403`; both pods still awskms and unsealed.
+- Vault seal health at 15:42:30Z, more than 15 minutes after the apply (so at least one 10-minute
+  Encrypt+Decrypt seal health check ran under the imported rule): `vault-0: 0`, `vault-1: 0` error
+  lines in the last 20 minutes; both unsealed; neither pod restarted (restart count 0, running
+  since 08:20Z).
+- CLAUDE.md, Vault auto-unseal paragraph: both rules are managed in
+  `external/cloudflare/rulesets.tf`. Rotating the access key ID now means updating
+  `TF_VAR_vault_kms_access_key_id` in `external/secrets.yaml` and applying `external/cloudflare`
+  before switching Vault.
+- Differences from the plan: none. The independent API markers and the boolean expression
+  comparison were added on top of the plan's checks.
