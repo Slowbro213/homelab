@@ -347,3 +347,28 @@ Not part of this project:
   object permissions only), `GET ?versions` returns `501 NotImplemented: ListObjectVersions not
   implemented`, and the Cloudflare R2 API has no versioning endpoint. R2 keeps no old versions
   of the state, so a lost or corrupted state file is recovered by re-importing, as planned.
+
+### 2026-12-11 — Phase 1: zone settings and DNS
+
+- Added `external/cloudflare/locals.tf` (account, zone and tunnel IDs, the Traefik origin URL,
+  `tunnel_hostnames`), `zone-settings.tf` (a `for_each` over the five simple settings, plus
+  `security_header` for HSTS), `dns.tf` (one proxied CNAME per entry in `tunnel_hostnames`,
+  plus the apex `google-site-verification` TXT) and `imports.tf` (12 import blocks; the
+  `for_each` imports map each hostname label to its live record ID). The three resource files
+  are byte-identical to the prototype.
+- `terraform fmt -check` and `terraform validate` passed.
+- Import plan: `Plan: 12 to import, 0 to add, 0 to change, 0 to destroy.` with no `~`, `+`,
+  `-` or replace lines in `terraform show tfplan`. Every resource was listed as "will be
+  imported" and nothing else.
+- `terraform apply tfplan`: `Apply complete! Resources: 12 imported, 0 added, 0 changed,
+  0 destroyed.` Re-plan: `No changes.`
+- Live checks, all equal to the baselines: `http://git.thanaspapa.com` → `301` to
+  `https://git.thanaspapa.com/`; HTTPS carries
+  `strict-transport-security: max-age=15552000; includeSubDomains; preload`; git, cntdwn,
+  pclub and spyal return `200`; chess returns `302` (Access login).
+- CLAUDE.md Networking: Always Use HTTPS and HSTS for `thanaspapa.com` now point at
+  `external/cloudflare/zone-settings.tf` instead of being called out-of-band;
+  `epokaprogramming.com` stays a dashboard setting. Staged without the user's uncommitted
+  roadmap line by editing a copy of the index version and writing it back with
+  `git update-index --cacheinfo`.
+- Nothing differed from the prototype.

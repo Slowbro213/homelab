@@ -122,14 +122,18 @@ authentik, image-updater, spyal, chess) need a restart.
   `apps/cloudflared-friend/` tunneling a separate domain for a friend). Both tunnels are
   remotely managed (`TUNNEL_TOKEN`, no local ingress config), so hostname routing rules live in
   each Cloudflare Zero Trust dashboard, not in this repo.
-- Neither this repo nor the in-cluster Traefik enforces HTTP→HTTPS redirects — no Middleware
-  CRD, no HelmChartConfig override of k3s's bundled Traefik. That guarantee instead comes from
-  Cloudflare's zone-level **"Always Use HTTPS"** setting (SSL/TLS → Edge Certificates), which is
-  turned on for both tunneled domains: `thanaspapa.com` (git/test subdomains, `apps/cloudflared/`)
-  and `epokaprogramming.com` (`apps/cloudflared-friend/`). This is an out-of-band dashboard
-  setting with no GitOps tracking — if it's ever found off, that's a live gap, not a git diff.
-- HSTS is also enabled (same Cloudflare dashboard, same out-of-band caveat) on both domains:
-  max-age 6 months, includeSubDomains on, preload on. Note the Cloudflare "Preload" toggle only
+- Neither the Kubernetes manifests nor the in-cluster Traefik enforce HTTP→HTTPS redirects — no
+  Middleware CRD, no HelmChartConfig override of k3s's bundled Traefik. That guarantee instead
+  comes from Cloudflare's zone-level **"Always Use HTTPS"** setting, which is on for both
+  tunneled domains. For `thanaspapa.com` (`apps/cloudflared/`) it is managed by Terraform in
+  `external/cloudflare/zone-settings.tf`, next to `ssl` (full), `min_tls_version` (1.2),
+  `tls_1_3` and `automatic_https_rewrites`; a dashboard change shows up as drift in the next
+  `terraform plan`. For `epokaprogramming.com` (`apps/cloudflared-friend/`, a friend's account)
+  it is still an out-of-band dashboard setting — if it's ever found off, that's a live gap, not
+  a git diff.
+- HSTS is also enabled on both domains: max-age 6 months, includeSubDomains on, preload on
+  (`security_header` in `external/cloudflare/zone-settings.tf` for `thanaspapa.com`; the friend's
+  dashboard for `epokaprogramming.com`). Note the Cloudflare "Preload" toggle only
   sets the `preload` directive on the response header — it does not by itself get the domain
   into browsers' baked-in HSTS preload list; that requires a separate submission at
   hstspreload.org. Once a domain *is* in that list, removal is slow and propagates only as
