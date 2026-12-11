@@ -1,6 +1,7 @@
 # Cloudflare and Tailscale under Terraform (`external/`)
 
-Date: 2026-12-11 · Status: approved design, not implemented
+Date: 2026-12-11 · Status: approved design, not implemented · Plan:
+[`docs/superpowers/plans/2026-12-11-external-terraform.md`](../plans/2026-12-11-external-terraform.md)
 
 This file is both the design and the running record of the project. Every phase appends an
 entry to the [Project log](#project-log) with what was done, what the plan showed, what went
@@ -130,25 +131,32 @@ Each decision lists what was chosen, what was rejected, and why.
 
 ```
 external/
-├── .gitignore            .terraform/, tfplan, generated.tf
+├── .gitignore            .terraform/, tfplan, generated.tf, local state files
 ├── .sops.yaml            creation rule: secrets.yaml → age [ws]
 ├── secrets.yaml          sops-encrypted, flat keys (below)
 ├── cloudflare/
 │   ├── versions.tf       required_version, provider pin, S3 backend (key cloudflare/terraform.tfstate)
-│   ├── variables.tf      account_id, zone_id, tunnel_id, sensitive vars
+│   ├── locals.tf         account, zone and tunnel IDs; the origin URL; the public hostname list
+│   ├── variables.tf      the two sensitive inputs
 │   ├── zone-settings.tf
-│   ├── dns.tf
-│   ├── tunnel.tf         ingress config only
+│   ├── dns.tf            one CNAME per public hostname, plus the apex TXT
+│   ├── tunnel.tf         ingress config only, one rule per public hostname
 │   ├── access.tf
 │   ├── rulesets.tf
+│   ├── imports.tf        import blocks, added per phase, deleted at wrap-up
 │   └── .terraform.lock.hcl
 └── tailscale/
     ├── versions.tf       provider pin, S3 backend (key tailscale/terraform.tfstate)
     ├── policy.hujson     the policy file, without the template's comments
     ├── acl.tf            tailscale_acl from file("policy.hujson")
     ├── dns.tf
+    ├── imports.tf        import blocks, deleted at wrap-up
     └── .terraform.lock.hcl
 ```
+
+`dns.tf` and `tunnel.tf` both iterate over `local.tunnel_hostnames`, so publishing a new app on
+`thanaspapa.com` is one list entry, and a CNAME without an ingress rule (or the reverse) cannot
+happen. The IDs are `locals`, not variables: they are fixed facts about the account, not inputs.
 
 Resource types intended (confirmed against the pinned provider versions in phase 0):
 `cloudflare_zone_setting`, `cloudflare_dns_record`,
@@ -195,13 +203,27 @@ Every import phase uses the same gate: the import plan shows only imports
 (`N to import, 0 to add, 0 to change, 0 to destroy`); after applying it, `terraform plan` shows
 **No changes**. Any planned replace or destroy stops the phase.
 
+Two exceptions, both found while prototyping (see the Project log):
+
+- **Sensitivity-only updates (phases 2 and 4).** A resource whose attribute is built from a
+  sensitive variable is imported unmarked, so the plan shows one `update in-place` whose only
+  changed attribute reads `(sensitive value)` with Terraform's note "The value is unchanged":
+  the Access policy's `include` (phase 2) and the firewall rule's `expression` (phase 4).
+  Terraform applies these by rewriting the sensitivity marks in state, without calling the
+  provider. Each phase checks this by comparing the resource's `updated_at` / `version` before
+  and after the apply.
+- **The Tailscale policy text (phase 3).** One in-place change, removing only comments and
+  blank lines.
+
+Anything else in the `~` lines stops the phase.
+
 | Phase | Work | Verification | Doc updates |
 | --- | --- | --- | --- |
-| 0. Bootstrap | Create R2 bucket `homelab-tfstate` (via the Cloudflare connection). The user creates an R2 token (Object Read & Write, that bucket only) and types the key pair into the secrets file. Write `.sops.yaml`, `secrets.yaml`, backends, provider pins; `terraform init` both stacks; commit lock files. | Empty-config plan runs against both APIs and creates both state objects in R2; lockfile behaviour checked. | Log entry. |
+| 0. Bootstrap | Create R2 bucket `homelab-tfstate` (via the Cloudflare connection). The user creates an R2 token (Object Read & Write, that bucket only) and types the key pair into the secrets file. Write `.sops.yaml`, `secrets.yaml`, backends, provider pins; `terraform init` both stacks; commit lock files. | Empty-config plan and apply succeed in both stacks, which creates both state objects in R2; lockfile and versioning behaviour checked. An empty config never configures the providers, so their credentials are first exercised by the phase 1 and 3 plans (they were proven read-only on 2026-12-11). | Log entry. |
 | 1. Zone settings and DNS | Import 6 zone settings and 6 DNS records. | Gate. `curl -sI http://git.thanaspapa.com` redirects to HTTPS; HTTPS response carries the HSTS header; the 5 hostnames resolve and serve. | CLAUDE.md Networking: `thanaspapa.com` HTTPS/HSTS move from "out-of-band" to `external/cloudflare` (`epokaprogramming.com` stays out-of-band). |
-| 2. Tunnel ingress and Access | Import the tunnel ingress config (tunnel referenced by ID) and the chess Access app and policy. | Gate. All 5 hostnames serve; `chess` still redirects to the Access login. | CLAUDE.md: hostname routing for the `gentoo` tunnel lives in `external/cloudflare`, not the dashboard; a new public app = ingress rule + CNAME in one commit. |
+| 2. Tunnel ingress and Access | Import the tunnel ingress config (tunnel referenced by ID) and the chess Access app and policy. | Gate, with the one sensitivity-only update to the policy's `include`. All 5 hostnames serve; `chess` still redirects to the Access login; the policy's `updated_at` is unchanged. | CLAUDE.md: hostname routing for the `gentoo` tunnel lives in `external/cloudflare`, not the dashboard; a new public app = one entry in `local.tunnel_hostnames`. |
 | 3. Tailscale | Import the policy file and DNS preferences. `policy.hujson` is the live policy minus Tailscale's template comments. | Gate, except at most one in-place change to the policy text (comments removed); `tagOwners`, grants, and SSH rules identical. After apply: `tailscale status` still lists the 10 tagged devices; the operator logs no auth errors; a Tailscale Ingress (e.g. Argo CD) loads. | Log entry. |
-| 4. vault-kms rules | Import both zone ruleset entrypoints; the expression references `var.vault_kms_access_key_id`. | Gate. Both Vault pods report `type: awskms`, `sealed: false`; the Worker's 10-minute Encrypt/Decrypt pair continues. | CLAUDE.md: rotating the KMS access key ID now means updating `TF_VAR_vault_kms_access_key_id` and applying `external/cloudflare` before switching Vault. |
+| 4. vault-kms rules | Import both zone ruleset entrypoints; the expression references `var.vault_kms_access_key_id`. | Gate, with the one sensitivity-only update to the rule's `expression`; the ruleset's `version` is unchanged. Both Vault pods report `type: awskms`, `sealed: false`; the Worker's 10-minute Encrypt/Decrypt pair continues. | CLAUDE.md: rotating the KMS access key ID now means updating `TF_VAR_vault_kms_access_key_id` and applying `external/cloudflare` before switching Vault. |
 | Wrap-up | — | — | CLAUDE.md section for `external/` (how to run, working rules); roadmap status; final log entry. |
 
 ## Working rules (go into CLAUDE.md at wrap-up)
@@ -254,3 +276,35 @@ Not part of this project:
   output.
 - Decisions 1–11 agreed with the user. The directory name went through `terraform/` (rejected)
   to `external/`.
+
+### 2026-12-11 — Prototype and implementation plan
+
+- Before writing the plan, built throwaway copies of both stacks in a scratch directory (local
+  state, read-only `terraform plan`, nothing applied) to test the HCL against the live APIs.
+  Credentials were read from stdin into environment variables, never passed as arguments.
+- Ran `terraform plan -generate-config-out=generated.tf` with 13 Cloudflare import blocks. Every
+  import ID format worked on the first try: zone setting `<zone_id>/<setting>`, DNS record
+  `<zone_id>/<record_id>`, tunnel config `<account_id>/<tunnel_id>`, Access app
+  `accounts/<account_id>/<app_id>`, Access policy `<account_id>/<policy_id>`, ruleset
+  `zones/<zone_id>/<ruleset_id>`; Tailscale `acl` and `dns_preferences`.
+- Trimmed the generated HCL: removed every `= null` attribute, computed attributes (`id`,
+  `editable`, `reusable`, `updated_at`), and provider defaults (`include_shadow_metadata`,
+  DNS `settings`, `tags`, ruleset `action_parameters`). Replaced the five copy-pasted CNAMEs and
+  ingress rules with one `local.tunnel_hostnames` list used by both `dns.tf` and `tunnel.tf`, and
+  the five simple zone settings with one `for_each` map.
+- The full Cloudflare set planned as `17 to import, 0 to add, 2 to change, 0 to destroy`. Two
+  findings:
+  - The live Access policy carries an empty `connection_rules = { rdp = {} }` block. Without it
+    in HCL the plan removes it, so it is declared.
+  - The other two changes were sensitivity-only (see the gate exceptions under Phases). Making
+    the two variables non-sensitive for one run made both disappear, which proved the values
+    match.
+- The Tailscale stack planned as `2 to import, 0 to add, 1 to change, 0 to destroy`. The change
+  only drops the template's `//` comments and blank lines. The live policy fetched as JSON and
+  `policy.hujson` parsed to JSON are identical.
+- The S3 backend block parses on Terraform 1.12.0 and reaches R2 (rejected only for dummy
+  credentials). An empty-config `terraform apply` writes a state file, so phase 0 creates both
+  state objects.
+- `sops set --value-stdin` expects a JSON value on stdin: `jq -R .` produces one, `jq -j` does
+  not (it prints the string raw, without quotes).
+- Recorded the live baselines each phase is checked against (in the plan).
