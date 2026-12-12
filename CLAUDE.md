@@ -13,6 +13,7 @@ that points at them.
 
 ## Repository layout
 
+- [Homelab roadmap](docs/roadmap.md) tracks future cluster projects, their status, and the next decision or step.
 - `clusters/gentoo/root-app.yaml` — the single Argo CD "app of apps" root `Application`. It
   points at `clusters/gentoo/apps` with `directory.recurse: true`, so **every** `Application`
   and `AppProject` manifest anywhere under that directory is auto-discovered and synced —
@@ -90,6 +91,14 @@ Vault Secrets Operator CRDs (`VaultConnection`, `VaultAuth`, `VaultStaticSecret`
 `path`/`mount`, then let the operator sync the K8s `Secret` into `spec.destination.name`, don't
 hand-write Secret manifests with real values in this repo.
 
+Every `VaultStaticSecret` sets `destination.transformation.excludeRaw: true`, and 27 of them
+carry `rolloutRestartTargets` naming the workloads that consume them (the ones without are
+listed in commit `f2cd06d`). VSO rollout-restarts those targets when the synced data changes
+**and whenever the VSS spec itself changes**: pushing the targets on 2026-12-12 restarted all 21
+workloads at once. So editing any field of a VSS that has targets restarts its consumers.
+Batch such edits, and check the targets roll cleanly; gitea needed `strategy: Recreate`
+(LevelDB queue lock on its RWO volume) before it could roll at all.
+
 ## TLS / internal CA
 
 `apps/cert-manager/internal-issuers.yaml` sets up a self-signed root
@@ -113,7 +122,7 @@ leaf Secrets of the 8 Certificates using the `gentoo-internal-ca` ClusterIssuer 
 or by updating the asset and rebuilding both nodes. The CA Certificate pins
 `privateKey.rotationPolicy: Never` with a 10-year `duration` (cert-manager ≥1.18 defaults to
 `Always`, which silently rotated the key on the 90-day renewal of 2026-09-20). After re-chaining
-leaves, Vault needs `kill -HUP $(pidof vault)` in each pod (PID 1 is a shell that ignores HUP —
+leaves, Vault needs `kill -HUP $(pidof vault)` in `vault-0` (PID 1 is a shell that ignores HUP —
 don't restart, it reseals), and clients that load the CA once at startup (VSO, gitea-runner,
 authentik, image-updater, spyal, chess) need a restart.
 
@@ -176,6 +185,15 @@ single-replica volumes both of its PVCs had landed on tux, and the remount when 
 recreated the surviving pod, wiping its notification log, so RESOLVED was never sent. Its
 nflog and silences re-sync from the peer via gossip. Silences are lost only if both replicas
 restart together. Don't give it a Longhorn `storage` block again.
+
+Vault and VSO are scraped through their charts' ServiceMonitors (Vault's `/v1/sys/metrics` with
+unauthenticated metrics on the listener, VSO's kube-rbac-proxy on 8443).
+`apps/monitoring/config/prometheus-rule-vault.yaml` raises four critical alerts: no active Vault
+for 5m, any audit write failure, VSO unscrapeable for 10m, VSO reconcile errors for 30m. Keep
+Vault's `prometheus_retention_time` well above the scrape interval (it is 24h): Vault drops any
+metric not updated within it, and at 30s the audit failure counters were never scraped. Don't
+alert on a VaultStaticSecret's `SecretSynced` condition: it stays `False` after an outage even
+once syncing has recovered. Use `Healthy`/`Ready`.
 
 ## CI/CD for application repos
 
@@ -323,11 +341,23 @@ instead of a wall of raw output.
   `endpoint` at it. Kill switch: deleting the Worker or rotating its credentials stops every
   future unseal. A raft snapshot taken under the old Shamir seal just before the migration is at
   `~/vault-snapshots/pre-awskms-20261210-231224.snap` on the workstation.
-- Check each pod with `kubectl -n vault exec <pod> -- env VAULT_SKIP_VERIFY=true vault status -format=json`
+- Vault is a **single Raft voter**, `vault-0`, pinned to cachyos (`server.nodeSelector`) since
+  2026-12-12. Two voters on two nodes had a failure tolerance of zero; one voter on the
+  control-plane node survives tux. `data-vault-0`'s Longhorn volume has `numberOfReplicas: 2`
+  (one per node), set on the Longhorn `Volume` and not in Git. That is the second copy of
+  Vault's data now that Raft has none. The chart PDB is disabled, because with one replica it
+  would be `maxUnavailable: 0` and block drains. Restarting `vault-0` is a ~20 s outage while it
+  auto-unseals. Check it with `kubectl -n vault exec vault-0 -- env VAULT_SKIP_VERIFY=true vault status -format=json`
   (the skip is needed because the listener certificate has no IP SAN). Expect `type: awskms`,
-  `recovery_seal: true`, `sealed: false`. With two raft voters, stopping one loses quorum; after
-  restarting a pod, wait for a leader (`is_self: true` on one pod) before `step-down` or other
-  HA operations.
+  `recovery_seal: true`, `sealed: false`. Don't scale back to two replicas: an even voter count
+  brings back zero tolerance. The old `vault-1` volumes are `Released` PVs
+  (`pvc-2731a530-…` data, `pvc-01055a77-…` audit, both `Retain`); a raft snapshot from just
+  before the cutover is `~/vault-snapshots/pre-single-voter-20261212-132859.snap`.
+- Vault audit devices (runtime state, not in Git): `pvc/` writes `/vault/audit/vault-audit.log`
+  on the audit PVC, and `stdout/` goes to Loki through Alloy. Vault refuses requests only when
+  every device fails. The file is never rotated; it grows about 5 MB/day (220 KB in an hour including VSO's
+  hourly refresh, measured 2026-12-12), so the 10Gi volume lasts about five years.
+  `kill -HUP` reopens it.
 - After the 2026-10-21 tux recovery, both k3s nodes, all Argo CD Applications, all controllers,
   both Vault replicas, and active Longhorn volumes recovered. A focused health pass had no
   failures. The full pass also reported fresh container restarts and Warning events from the
