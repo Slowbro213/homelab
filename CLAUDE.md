@@ -354,11 +354,10 @@ instead of a wall of raw output.
   auto-unseals. Check it with `kubectl -n vault exec vault-0 -- env VAULT_SKIP_VERIFY=true vault status -format=json`
   (the skip is needed because the listener certificate has no IP SAN). Expect `type: awskms`,
   `recovery_seal: true`, `sealed: false`. Don't scale back to two replicas: an even voter count
-  brings back zero tolerance. The old `vault-1` volumes are `Released` PVs
-  (`pvc-2731a530-…` data, `pvc-01055a77-…` audit, both `Retain`); a raft snapshot from just
-  before the cutover is `~/vault-snapshots/pre-single-voter-20261212-132859.snap`. The
-  pre-clone `data-vault-0` volume is also `Released` (`pvc-c0ec863c-…`), with a snapshot from
-  just before at `~/vault-snapshots/pre-replicated-sc-20261212-135806.snap`.
+  brings back zero tolerance. The old `vault-1` volumes and the pre-clone `data-vault-0`
+  volume were deleted on 2026-12-12; raft snapshots from before each step are in
+  `~/vault-snapshots/` on the workstation (`pre-single-voter-20261212-132859.snap`,
+  `pre-replicated-sc-20261212-135806.snap`).
 - Vault has one audit device (runtime state, not in Git): `stdout/`, which reaches Loki through
   Alloy and is kept for Loki's 7 days. There is no audit volume (`auditStorage.enabled: false`).
   With a single device, Vault refuses requests if it fails, so the audit-failure alert matters.
