@@ -64,7 +64,7 @@ spec:
 
           ha:
             enabled: true
-            replicas: 1
+            replicas: 0
             disruptionBudget:
               enabled: false
             raft:
@@ -105,12 +105,11 @@ spec:
 
           dataStorage:
             enabled: true
-            storageClass: longhorn-rwo
+            storageClass: longhorn-replicated
             size: 10Gi
 
           auditStorage:
-            enabled: true
-            storageClass: longhorn-rwo
+            enabled: false
 
         ui:
           enabled: true
