@@ -8,13 +8,6 @@ metadata:
 spec:
   project: infra
 
-  ignoreDifferences:
-    - group: admissionregistration.k8s.io
-      kind: MutatingWebhookConfiguration
-      name: vault-agent-injector-cfg
-      jsonPointers:
-        - /webhooks/0/clientConfig/caBundle
-
   source:
     repoURL: https://helm.releases.hashicorp.com
     chart: vault
@@ -26,21 +19,7 @@ spec:
           tlsDisable: false
 
         injector:
-          securityContext:
-            pod:
-              runAsNonRoot: true
-              runAsGroup: 1000
-              runAsUser: 100
-              fsGroup: 1000
-              seccompProfile:
-                type: RuntimeDefault
-            container:
-              allowPrivilegeEscalation: false
-              capabilities:
-                drop:
-                  - ALL
-              seccompProfile:
-                type: RuntimeDefault
+          enabled: false
 
         server:
           affinity: ""
