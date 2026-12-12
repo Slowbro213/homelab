@@ -20,15 +20,17 @@ spec:
             description: "No vault-active target has been scrapeable for 5m. Vault is down, sealed, or cannot reach the KMS Worker; VSO cannot refresh any secret until it returns."
         - alert: VaultAuditDeviceFailing
           expr: |
-            sum(increase({__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"}[10m])) > 0
+            sum(increase({__name__=~"vault_audit_log_request_failure(_total)?", namespace="vault"}[10m])) > 0
             or
-            count({__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"} unless {__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"} offset 10m) > 0
+            sum(increase({__name__=~"vault_audit_log_response_failure(_total)?", namespace="vault"}[10m])) > 0
+            or
+            count(({__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"} > 0) unless {__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"} offset 10m) > 0
           labels:
             severity: critical
             namespace: vault
           annotations:
             summary: "Vault failed to write an audit entry"
-            description: "An audit device failed in the last 10m. If every device fails, Vault refuses all requests. Check the audit PVC (/vault/audit) and vault-0's logs."
+            description: "An audit device failed in the last 10m. stdout/ is the only device, so Vault refuses requests while it fails. Check vault-0's logs."
     - name: vault-secrets-operator
       rules:
         - alert: VaultSecretsOperatorDown
