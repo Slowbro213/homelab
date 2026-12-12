@@ -19,7 +19,10 @@ spec:
             summary: "Vault has no active server"
             description: "No vault-active target has been scrapeable for 5m. Vault is down, sealed, or cannot reach the KMS Worker; VSO cannot refresh any secret until it returns."
         - alert: VaultAuditDeviceFailing
-          expr: sum(increase({__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"}[10m])) > 0
+          expr: |
+            sum(increase({__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"}[10m])) > 0
+            or
+            count({__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"} unless {__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"} offset 10m) > 0
           labels:
             severity: critical
             namespace: vault
