@@ -64,7 +64,7 @@ spec:
 
           ha:
             enabled: true
-            replicas: 0
+            replicas: 1
             disruptionBudget:
               enabled: false
             raft:
