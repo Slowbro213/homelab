@@ -115,6 +115,19 @@ spec:
         ui:
           enabled: true
 
+        serverTelemetry:
+          serviceMonitor:
+            enabled: true
+            selectors:
+              release: monitoring
+            interval: 60s
+            tlsConfig:
+              ca:
+                secret:
+                  name: vault-internal-tls
+                  key: ca.crt
+              serverName: vault-active.vault.svc
+
   destination:
     server: https://kubernetes.default.svc
     namespace: vault

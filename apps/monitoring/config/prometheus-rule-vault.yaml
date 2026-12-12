@@ -1,0 +1,48 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: vault
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: vault
+      rules:
+        - alert: VaultUnavailable
+          expr: absent(up{namespace="vault", job="vault-active"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+            namespace: vault
+          annotations:
+            summary: "Vault has no active server"
+            description: "No vault-active target has been scrapeable for 5m. Vault is down, sealed, or cannot reach the KMS Worker; VSO cannot refresh any secret until it returns."
+        - alert: VaultAuditDeviceFailing
+          expr: sum(increase({__name__=~"vault_audit_log_(request|response)_failure(_total)?", namespace="vault"}[10m])) > 0
+          labels:
+            severity: critical
+            namespace: vault
+          annotations:
+            summary: "Vault failed to write an audit entry"
+            description: "An audit device failed in the last 10m. If every device fails, Vault refuses all requests. Check the audit PVC (/vault/audit) and vault-0's logs."
+    - name: vault-secrets-operator
+      rules:
+        - alert: VaultSecretsOperatorDown
+          expr: absent(up{namespace="vault-secrets-operator"} == 1)
+          for: 10m
+          labels:
+            severity: critical
+            namespace: vault-secrets-operator
+          annotations:
+            summary: "Vault Secrets Operator metrics are unreachable"
+            description: "VSO has not been scrapeable for 10m. Secrets synced from Vault are not being refreshed."
+        - alert: VaultSecretsOperatorReconcileErrors
+          expr: sum by (controller) (increase(controller_runtime_reconcile_errors_total{namespace="vault-secrets-operator"}[15m])) > 0
+          for: 30m
+          labels:
+            severity: critical
+            namespace: vault-secrets-operator
+          annotations:
+            summary: "VSO {{ $labels.controller }} has failed to reconcile for 30m"
+            description: "The {{ $labels.controller }} controller has logged reconcile errors continuously for 30 minutes. Check `kubectl get vaultstaticsecrets -A` and the operator logs."
