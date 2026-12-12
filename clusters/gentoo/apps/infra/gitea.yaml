@@ -18,6 +18,9 @@ spec:
           image:
             rootless: true
           replicaCount: 1
+          strategy:
+            type: Recreate
+            rollingUpdate: null
           podSecurityContext:
             fsGroup: 1000
             runAsGroup: 1000
