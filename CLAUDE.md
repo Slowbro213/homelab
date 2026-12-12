@@ -343,21 +343,26 @@ instead of a wall of raw output.
   `~/vault-snapshots/pre-awskms-20261210-231224.snap` on the workstation.
 - Vault is a **single Raft voter**, `vault-0`, pinned to cachyos (`server.nodeSelector`) since
   2026-12-12. Two voters on two nodes had a failure tolerance of zero; one voter on the
-  control-plane node survives tux. `data-vault-0`'s Longhorn volume has `numberOfReplicas: 2`
-  (one per node), set on the Longhorn `Volume` and not in Git. That is the second copy of
-  Vault's data now that Raft has none. The chart PDB is disabled, because with one replica it
+  control-plane node survives tux. `data-vault-0` uses the `longhorn-replicated` StorageClass
+  (2 replicas, one per node; defined in `infra/longhorn.yaml`). That is the second copy of
+  Vault's data now that Raft has none. A StatefulSet's `volumeClaimTemplates` are immutable, so
+  changing Vault's storage means deleting the StatefulSet and letting Argo recreate it; an
+  existing PVC never changes class. Moving `data-vault-0` onto the class (2026-12-12) took two
+  CSI clones with Vault scaled to 0. A Longhorn clone stops at `copy-completed-awaiting-healthy`
+  with one replica until the volume is attached once. The chart PDB is disabled, because with one replica it
   would be `maxUnavailable: 0` and block drains. Restarting `vault-0` is a ~20 s outage while it
   auto-unseals. Check it with `kubectl -n vault exec vault-0 -- env VAULT_SKIP_VERIFY=true vault status -format=json`
   (the skip is needed because the listener certificate has no IP SAN). Expect `type: awskms`,
   `recovery_seal: true`, `sealed: false`. Don't scale back to two replicas: an even voter count
   brings back zero tolerance. The old `vault-1` volumes are `Released` PVs
   (`pvc-2731a530-…` data, `pvc-01055a77-…` audit, both `Retain`); a raft snapshot from just
-  before the cutover is `~/vault-snapshots/pre-single-voter-20261212-132859.snap`.
-- Vault audit devices (runtime state, not in Git): `pvc/` writes `/vault/audit/vault-audit.log`
-  on the audit PVC, and `stdout/` goes to Loki through Alloy. Vault refuses requests only when
-  every device fails. The file is never rotated; it grows about 5 MB/day (220 KB in an hour including VSO's
-  hourly refresh, measured 2026-12-12), so the 10Gi volume lasts about five years.
-  `kill -HUP` reopens it.
+  before the cutover is `~/vault-snapshots/pre-single-voter-20261212-132859.snap`. The
+  pre-clone `data-vault-0` volume is also `Released` (`pvc-c0ec863c-…`), with a snapshot from
+  just before at `~/vault-snapshots/pre-replicated-sc-20261212-135806.snap`.
+- Vault has one audit device (runtime state, not in Git): `stdout/`, which reaches Loki through
+  Alloy and is kept for Loki's 7 days. There is no audit volume (`auditStorage.enabled: false`).
+  With a single device, Vault refuses requests if it fails, so the audit-failure alert matters.
+  To re-add a file device, enable `auditStorage` first, or Vault can't open the path on unseal.
 - After the 2026-10-21 tux recovery, both k3s nodes, all Argo CD Applications, all controllers,
   both Vault replicas, and active Longhorn volumes recovered. A focused health pass had no
   failures. The full pass also reported fresh container restarts and Warning events from the
