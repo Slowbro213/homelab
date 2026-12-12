@@ -45,6 +45,17 @@ spec:
             interval: 30s
 
         grafana:
+          rbac:
+            namespaced: true
+
+          sidecar:
+            dashboards:
+              searchNamespace:
+                - monitoring
+              resource: configmap
+            datasources:
+              resource: configmap
+
           resources:
             requests:
               cpu: 50m
@@ -94,6 +105,36 @@ spec:
               secureJsonData:
                 basicAuthPassword: ${LOKI_BASIC_AUTH_PASSWORD}
               isDefault: false
+
+        kube-state-metrics:
+          collectors:
+            - certificatesigningrequests
+            - configmaps
+            - cronjobs
+            - daemonsets
+            - deployments
+            - endpointslices
+            - horizontalpodautoscalers
+            - ingresses
+            - jobs
+            - leases
+            - limitranges
+            - mutatingwebhookconfigurations
+            - namespaces
+            - networkpolicies
+            - nodes
+            - persistentvolumeclaims
+            - persistentvolumes
+            - poddisruptionbudgets
+            - pods
+            - replicasets
+            - replicationcontrollers
+            - resourcequotas
+            - services
+            - statefulsets
+            - storageclasses
+            - validatingwebhookconfigurations
+            - volumeattachments
 
         prometheusOperator:
           admissionWebhooks:

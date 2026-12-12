@@ -144,6 +144,13 @@ spec:
 
         rbac:
           create: true
+          rules:
+            - apiGroups: ["", "discovery.k8s.io", "networking.k8s.io"]
+              resources: ["endpoints", "endpointslices", "ingresses", "pods", "services"]
+              verbs: ["get", "list", "watch"]
+            - apiGroups: [""]
+              resources: ["pods", "pods/log", "namespaces"]
+              verbs: ["get", "list", "watch"]
 
         configReloader:
           securityContext:
