@@ -1,6 +1,6 @@
 # Weekly cluster backups to Cloudflare R2
 
-Date: 2026-12-14 · Status: approved 2026-12-14, implementation in progress
+Date: 2026-12-14 · Status: weekly backups live since 2026-12-14, full restore not tested yet
 
 This file is the design and the running record of the project. Each phase appends to the
 [Project log](#project-log).
@@ -219,3 +219,14 @@ optional second run to measure growth.
 - The second attempt passed. A throwaway namespace with a volume was backed up, deleted along with its
   PV and Longhorn volume, and restored with the same SHA-256. Deleting the backup removed its data
   from both buckets.
+
+### 2026-12-14: first full backup and the schedule (`54e8388`)
+
+- `velero-weekly-20261214224223` completed in 53 minutes with no errors or warnings: 3,748 objects and
+  8 volumes. `homelab-longhorn` holds 10.29 GB in 25,646 objects, against a prediction of 10.2 GB.
+- MinIO took almost all of that time. Its volume is thousands of small, highly compressible blocks, so
+  the latency of each request sets the pace, not the 90 Mbit/s uplink.
+- Longhorn counts MinIO's backup as 45 GB, although its files use 7.2 GB, because it backs up whole
+  2 MiB blocks. The stored size is 6.15 GB, but a restored volume may fill up to 45 GB of disk until it
+  is trimmed. The restore test checks this.
+- Postgres row counts taken before and after the backup differ only in Authentik's task log tables.

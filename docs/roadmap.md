@@ -5,7 +5,7 @@ Future work for the `gentoo` cluster. Add an entry when a project comes up, then
 | Project | Status | Next step or decision |
 | --- | --- | --- |
 | Post-quantum cryptography (PQC) migration | Baseline measured in December 2026. Scope open. | Decide whether the internal CA migration belongs in the implementation or the research write-up. Recheck component support before drafting the rollout. |
-| Cloudflare R2 disaster recovery | Local S3 backup and a small restore tested in December 2026. R2 rollout pending. | Set up weekly backups, measure the storage added by a second restore point, and verify recovery into an isolated cluster. |
+| Cloudflare R2 disaster recovery | Weekly backups live since 2026-12-14. Full restore not tested yet. | Restore into an isolated VM and write the runbook. After the 2026-12-20 run, measure the storage a second restore point adds. |
 | UPS-backed wired cluster LAN | Hardware plan recorded in August 2026. Installation status unverified. | Confirm hardware status, then plan the node networking cutover and how to test it. |
 | Automatic recovery after power loss | Vault auto-unseal done 2026-12-10 (Cloudflare Worker KMS, see `CLAUDE.md`). Host auto-boot on AC return unverified. | Check the cachyos BIOS for an AC-recovery setting. |
 | Tailscale and Cloudflare infrastructure as code (IaC) | Done 2026-12-11. | Follow-ups (spec): lock the Tailscale policy editor (aclsExternallyManagedOn), tighten the allow-all policy, put the operator-oauth Secret in Vault, scheduled drift plan. |
@@ -19,7 +19,9 @@ Detailed baseline and phase order are in `pqc-migration-project.md` in the local
 
 ## Cloudflare R2 disaster recovery
 
-Keep weekly offsite restore points for Kubernetes resources, persistent volumes, and K3s server state. The full test measured one backup generation. A second run against the same backup target will show how much storage changes between weeks and help set retention. Modest R2 storage overage is acceptable.
+Keep weekly offsite restore points for Kubernetes resources, persistent volumes, and K3s server state. The first full backup stored 10.29 GB in R2. The second weekly run will show how much storage changes between weeks and help set retention. Modest R2 storage overage is acceptable.
+
+[Design and project log](superpowers/specs/2026-12-14-r2-backups-design.md)
 
 [R2 feasibility and full-backup measurements](r2-disaster-recovery-feasibility.md)
 

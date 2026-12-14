@@ -267,10 +267,8 @@ NIX_SSHOPTS="-i ~/.ssh/gentoo_deploy_ed25519 -o StrictHostKeyChecking=no" \
   one shot did not restart in time. Do not run these commands here. Recovery is only possible
   while the API server still has its watch cache warm (LIST works when GET fails —
   `kubectl get secrets -A -o json` is then the only copy), because the datastore is kine/**SQLite**
-  (`/var/lib/rancher/k3s/server/db/state.db`, not etcd) and there is no backup of cluster state
-  or volumes to fall back on: Velero and Longhorn's backup target were removed on 2026-12-04
-  (commit `97c5ff1`) because their only endpoint, a workstation MinIO, is gone. Restore them from
-  that commit's parent once a backup target exists again.
+  (`/var/lib/rancher/k3s/server/db/state.db`, not etcd). The fallback is the weekly copy in R2, up
+  to a week old (see [Backups](#backups-cloudflare-r2)).
 - Node-local quirks the flake pins (don't rediscover): `networking.enableIPv6=false` (WiFi has
   no IPv6 → image pulls resolve AAAA and fail); `--node-label node.longhorn.io/create-default-disk=true`
   on both nodes (else Longhorn has 0 capacity, no PVC schedules); `iscsiadm` symlinked into host
@@ -395,13 +393,42 @@ instead of a wall of raw output.
   actual node use was below health-check thresholds. The retained old Postgres volume noted
   above remains untouched. No secrets, credentials, or encryption keys were rotated.
 
+## Backups (Cloudflare R2)
+
+Weekly, Sundays UTC, into three private R2 buckets. Nothing is encrypted beyond R2's own encryption
+at rest (owner's choice), so read access to the buckets is access to every secret in the cluster.
+
+| What | How | Bucket | Kept |
+| --- | --- | --- | --- |
+| k3s datastore + server token | `k3s-backup.timer` on cachyos, 04:00 (`nixos/modules/k3s-backup.nix`) | `homelab-k3s` | 90 days |
+| All Kubernetes objects, Secrets included | Velero schedule `velero-weekly`, 04:30 (`apps/velero/values.yaml`) | `homelab-velero` | 29 days |
+| Volumes | Velero → CSI `type: bak` snapshot → Longhorn backup | `homelab-longhorn` | With the Velero backup |
+
+- Postgres volumes are skipped (`velero-volume-policy`). Postgres is restored from its Barman archive,
+  which is inside the MinIO volume. The detached `postgres-ha-8` volume is not backed up.
+- In `kubectl`, always write `backups.velero.io` or `backups.longhorn.io`; plain `backup` resolves to
+  Longhorn's kind. The Velero CLI is `kubectl -n velero exec deploy/velero -c velero -- /velero ...`.
+- Delete a backup with `velero backup delete`, which also removes its Longhorn data. Never add an R2
+  lifecycle expiry to `homelab-longhorn` or `homelab-velero`: Longhorn backups share blocks.
+- A Velero backup that fails while uploading its metadata leaves its Longhorn backups behind. Remove
+  them by deleting the matching `backups.longhorn.io` and `backupvolumes.longhorn.io` objects.
+- Keep the Velero AWS plugin at 1.14.3 or later. 1.14.2 sends an empty tagging header that R2 rejects.
+- The R2 credentials come from sops-nix (`nixos/modules/k3s-manifest-secrets.nix`), not Vault, because
+  Vault can't start until its own volume is restored.
+- `apps/monitoring/config/prometheus-rule-backup.yaml` raises critical alerts for a failed backup, no
+  success in 8 days, and an unreachable bucket. The datastore timer reports through a node-exporter
+  textfile in `/var/lib/node-exporter-textfile`.
+- **A full restore has not been tested yet**, only one throwaway namespace. Design, log and restore
+  order: `docs/superpowers/specs/2026-12-14-r2-backups-design.md`.
+
 ## External services (`external/`)
 
 Two Terraform root modules manage what lives outside the cluster. They are applied by hand from
 the workstation; unlike `clusters/`, committing them deploys nothing.
 
 - `external/cloudflare` — the `thanaspapa.com` zone settings, DNS records, the `gentoo` tunnel's
-  ingress routes, the chess Access app and policy, and the two `vault-kms` rulesets. Not the
+  ingress routes, the chess Access app and policy, the two `vault-kms` rulesets, and the three R2
+  backup buckets. Not the
   tunnel object or its token (Vault), not the `kms` record or the Worker (wrangler, in
   `vault-kms-worker`), and nothing for `curepharm.org` (unrelated site in the same account).
 - `external/tailscale` — the tailnet policy (`policy.hujson`) and DNS preferences. Not devices
