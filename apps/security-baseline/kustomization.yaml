@@ -30,8 +30,10 @@ resources:
   - network-policies/kube-system.yaml
   - network-policies/kyverno.yaml
   - network-policies/tailscale.yaml
+  - network-policies/velero.yaml
   - resource-limits/cntdwn.yaml
   - resource-limits/programmingclub.yaml
   - resource-limits/spyal.yaml
   - resource-limits/chess.yaml
   - resource-limits/whoami.yaml
+  - resource-limits/velero.yaml
