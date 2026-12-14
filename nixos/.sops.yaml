@@ -15,3 +15,6 @@ creation_rules:
   - path_regex: secrets/vault-kms\.yaml$
     key_groups:
       - age: [*ws, *cachyos]
+  - path_regex: secrets/r2-backup\.yaml$
+    key_groups:
+      - age: [*ws, *cachyos]
