@@ -1,0 +1,56 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: backup
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: backup
+      rules:
+        - alert: VeleroBackupFailed
+          expr: velero_backup_last_status{schedule="velero-weekly"} == 0
+          for: 5m
+          labels:
+            severity: critical
+            namespace: velero
+          annotations:
+            summary: "The last weekly Velero backup failed"
+            description: "Run `kubectl -n velero get backups.velero.io` and read the backup's status and logs. A backup that failed while saving its metadata leaves its Longhorn backups in R2 with nothing to delete them."
+        - alert: VeleroBackupStale
+          expr: |
+            time() - max(velero_backup_last_successful_timestamp{schedule="velero-weekly"}) > 691200
+            or
+            absent(velero_backup_last_successful_timestamp{schedule="velero-weekly"})
+          for: 1h
+          labels:
+            severity: critical
+            namespace: velero
+          annotations:
+            summary: "No successful Velero backup in the last 8 days"
+            description: "The weekly backup of the cluster objects and volumes has not completed, or Velero's metrics are missing."
+        - alert: K3sDatastoreBackupStale
+          expr: |
+            time() - max(k3s_datastore_backup_last_success_timestamp_seconds) > 691200
+            or
+            absent(k3s_datastore_backup_last_success_timestamp_seconds)
+          for: 1h
+          labels:
+            severity: critical
+            namespace: kube-system
+          annotations:
+            summary: "No successful k3s datastore backup in the last 8 days"
+            description: "Check `systemctl status k3s-backup.service k3s-backup.timer` on cachyos."
+        - alert: BackupTargetUnavailable
+          expr: |
+            absent(velero_backup_location_status_gauge{backup_location_name="default"} == 1)
+            or
+            absent(longhorn_backup_target_available{name="default"} == 1)
+          for: 1h
+          labels:
+            severity: critical
+            namespace: velero
+          annotations:
+            summary: "Velero or Longhorn cannot reach its R2 bucket"
+            description: "Check `kubectl -n velero get backupstoragelocation` and `kubectl -n longhorn-system get backuptargets.longhorn.io`. The next weekly backup will fail while this lasts."

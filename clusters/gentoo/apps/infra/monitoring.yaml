@@ -135,6 +135,39 @@ spec:
             - storageclasses
             - validatingwebhookconfigurations
             - volumeattachments
+          rbac:
+            extraRules:
+              - apiGroups:
+                  - longhorn.io
+                resources:
+                  - backuptargets
+                verbs:
+                  - list
+                  - watch
+          customResourceState:
+            enabled: true
+            config:
+              kind: CustomResourceStateMetrics
+              spec:
+                resources:
+                  - groupVersionKind:
+                      group: longhorn.io
+                      version: v1beta2
+                      kind: BackupTarget
+                    metricNamePrefix: longhorn
+                    labelsFromPath:
+                      name:
+                        - metadata
+                        - name
+                    metrics:
+                      - name: backup_target_available
+                        help: Whether Longhorn can reach the backup target.
+                        each:
+                          type: Gauge
+                          gauge:
+                            path:
+                              - status
+                              - available
 
         prometheusOperator:
           admissionWebhooks:
@@ -167,6 +200,17 @@ spec:
               type: RuntimeDefault
           hostRootFsMount:
             enabled: false
+          extraArgs:
+            - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+            - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
+            - --collector.textfile.directory=/textfile
+          extraHostVolumeMounts:
+            - name: textfile
+              hostPath: /var/lib/node-exporter-textfile
+              type: DirectoryOrCreate
+              mountPath: /textfile
+              readOnly: true
+              mountPropagation: HostToContainer
 
         prometheus:
           prometheusSpec:
