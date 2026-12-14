@@ -1,6 +1,6 @@
 # Weekly cluster backups to Cloudflare R2
 
-Date: 2026-12-14 · Status: design, awaiting review
+Date: 2026-12-14 · Status: approved 2026-12-14, implementation in progress
 
 This file is the design and the running record of the project. Each phase appends to the
 [Project log](#project-log).
