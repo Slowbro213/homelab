@@ -66,8 +66,10 @@ rule would delete blocks that newer backups still use. All three abort incomplet
 after 7 days.
 
 The owner creates one R2 token in the dashboard with object read and write on these three buckets
-only. It stays out of Terraform because its secret would land in state. The Terraform token may need
-R2 edit permission added first.
+only. It stays out of Terraform because its secret would land in state. The R2 key already in
+`external/secrets.yaml` is not reused: it only reaches `homelab-tfstate`, and widening it would put a
+key to the Terraform state inside the cluster. The Terraform API token has no R2 permission today
+(checked 2026-12-14), so it needs R2 edit added before it can create the buckets.
 
 ### 2. Credentials: `nixos/`
 
