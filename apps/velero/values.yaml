@@ -1,0 +1,90 @@
+image:
+  repository: docker.io/velero/velero
+  tag: v1.18.5
+
+initContainers:
+  - name: velero-plugin-for-aws
+    image: docker.io/velero/velero-plugin-for-aws:v1.14.2
+    imagePullPolicy: IfNotPresent
+    securityContext:
+      allowPrivilegeEscalation: false
+      runAsNonRoot: true
+      capabilities:
+        drop: ["ALL"]
+      seccompProfile:
+        type: RuntimeDefault
+    volumeMounts:
+      - mountPath: /target
+        name: plugins
+
+deployNodeAgent: false
+snapshotsEnabled: true
+upgradeCRDs: false
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65534
+  fsGroup: 65534
+  seccompProfile:
+    type: RuntimeDefault
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  runAsNonRoot: true
+  capabilities:
+    drop: ["ALL"]
+  seccompProfile:
+    type: RuntimeDefault
+
+configuration:
+  features: EnableCSI
+  backupStorageLocation:
+    - name: default
+      provider: aws
+      bucket: homelab-velero
+      default: true
+      config:
+        region: auto
+        s3ForcePathStyle: "true"
+        s3Url: https://78672f558d5cdf011519e9dc5f777314.r2.cloudflarestorage.com
+        checksumAlgorithm: ""
+  volumeSnapshotLocation:
+    - name: default
+      provider: aws
+      config:
+        region: auto
+
+credentials:
+  useSecret: true
+  existingSecret: velero-r2-credentials
+
+configMaps:
+  volume-policy:
+    data:
+      policy.yaml: |
+        version: v1
+        volumePolicies:
+          - conditions:
+              pvcLabels:
+                cnpg.io/cluster: postgres-ha
+            action:
+              type: skip
+          - conditions:
+              storageClass:
+                - local-path
+            action:
+              type: skip
+
+metrics:
+  serviceMonitor:
+    enabled: true
+    additionalLabels:
+      release: monitoring
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    memory: 512Mi
+
+schedules: {}

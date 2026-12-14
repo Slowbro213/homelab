@@ -23,8 +23,13 @@ spec:
         valuesObject:
           preUpgradeChecker:
             jobEnabled: false
+          defaultBackupStore:
+            backupTarget: s3://homelab-longhorn@auto/
+            backupTargetCredentialSecret: longhorn-backup-credential
+            pollInterval: 300
           defaultSettings:
             createDefaultDiskLabeledNodes: true
+            autoCleanupSnapshotAfterOnDemandBackupCompleted: true
             defaultDataPath: /var/lib/longhorn
             # Replica *placement* also depends on per-node Longhorn state that this
             # chart cannot express: Node CRs are created by the Longhorn manager,
