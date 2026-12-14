@@ -87,4 +87,17 @@ resources:
   limits:
     memory: 512Mi
 
-schedules: {}
+schedules:
+  weekly:
+    schedule: "30 4 * * 0"
+    useOwnerReferencesInBackup: false
+    template:
+      ttl: 696h0m0s
+      includedNamespaces: ["*"]
+      includeClusterResources: true
+      snapshotVolumes: true
+      storageLocation: default
+      volumeSnapshotLocations: [default]
+      resourcePolicy:
+        kind: configmap
+        name: velero-volume-policy
