@@ -1,0 +1,11 @@
+table inet restoretest {
+  set private4 { type ipv4_addr; flags interval; elements = { 10.0.0.0/8, 100.64.0.0/10, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/3 } }
+  chain output {
+    type filter hook output priority 0; policy drop;
+    oifname "lo" accept
+    ct state established,related accept
+    meta nfproto ipv6 drop
+    ip daddr @private4 counter drop
+    accept
+  }
+}

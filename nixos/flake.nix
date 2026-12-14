@@ -39,6 +39,10 @@
       nixosConfigurations = {
         cachyos = mkNode "cachyos";
         tux = mkNode "tux";
+        restore-test = nixpkgs.lib.nixosSystem {
+          inherit system;
+          modules = [ ./restore-test/vm.nix ];
+        };
       };
     };
 }
