@@ -68,13 +68,13 @@ after 7 days.
 The owner creates one R2 token in the dashboard with object read and write on these three buckets
 only. It stays out of Terraform because its secret would land in state. The R2 key already in
 `external/secrets.yaml` is not reused: it only reaches `homelab-tfstate`, and widening it would put a
-key to the Terraform state inside the cluster. The Terraform API token has no R2 permission today
-(checked 2026-12-14), so it needs R2 edit added before it can create the buckets.
+key to the Terraform state inside the cluster. The Terraform API token was given R2 edit on
+2026-12-14 so it can create the buckets; that permission covers every bucket in the account.
 
 ### 2. Credentials: `nixos/`
 
 - `nixos/secrets/r2-backup.yaml` holds the access key ID and secret.
-- `nixos/modules/k3s-server.nix` renders them into two k3s manifests, following
+- `nixos/modules/k3s-manifest-secrets.nix` renders them into two k3s manifests, following
   `vault-kms-credentials`: `longhorn-system/longhorn-backup-credential` and
   `velero/velero-r2-credentials`.
 - **Existing bug fixed here:** k3s compares the modification time of the manifest symlink, which
@@ -92,8 +92,9 @@ key to the Terraform state inside the cluster. The Terraform API token has no R2
 
 ### 4. Velero: `apps/velero/`, `clusters/gentoo/apps/infra/velero.yaml`
 
-- Restored from `97c5ff1^` with the versions proven on 2026-12-10: chart 12.2.5, Velero 1.18.5, AWS
-  plugin 1.14.2. Server only, no node agent.
+- Restored from `97c5ff1^` with the versions proven on 2026-12-10: chart 12.2.5 and Velero 1.18.5.
+  The AWS plugin moved from 1.14.2 to 1.14.5, because R2 rejects 1.14.2's uploads (see the log).
+  Server only, no node agent.
 - `Schedule` `weekly`: Sundays 04:30 UTC, all namespaces, TTL 696h (29 days).
 - A volume policy skips PVCs labelled `cnpg.io/cluster: postgres-ha`.
 - Namespace, LimitRange, NetworkPolicy and `AppProject` entries return as well. The NetworkPolicy
@@ -199,3 +200,22 @@ Backed up 11 volumes to a local MinIO container: 26,638 objects, 10.55 GB, down 
 volumes on 2026-12-10. The first attempt failed because the test Secret had empty values. The backup
 target was reset afterwards. The data is kept in `~/homelab-backup-test` on the workstation, for an
 optional second run to measure growth.
+
+### 2026-12-14: buckets, credentials, datastore backup (`b548326`, `9089b4a`, `63cf38c`, `177695d`)
+
+- cachyos was switched without restarting k3s. A changed test annotation on a rendered Secret reached
+  the cluster without a restart, so the symlink fix works.
+- The first datastore backup is 10.3 MB. The downloaded copy passed `quick_check`, with 5,837 rows
+  and 138 Secrets, their values still encrypted.
+
+### 2026-12-14: Velero round trip through R2 (`79f973f`, `28ae65d`)
+
+- The first attempt failed with `501 NotImplemented` on an empty `x-amz-tagging` header. AWS plugin
+  1.14.2 always sends it and R2 rejects it; MinIO had accepted it on 2026-12-10. Fixed upstream in
+  1.14.3, and 1.14.5 is pinned.
+- **A Velero backup that fails while uploading its metadata leaves its Longhorn backups in R2.**
+  Velero keeps no record to delete them with, so they have to be removed by hand, by deleting the
+  matching `backups.longhorn.io` and `backupvolumes.longhorn.io` objects.
+- The second attempt passed. A throwaway namespace with a volume was backed up, deleted along with its
+  PV and Longhorn volume, and restored with the same SHA-256. Deleting the backup removed its data
+  from both buckets.
