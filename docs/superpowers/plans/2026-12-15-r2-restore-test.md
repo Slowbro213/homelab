@@ -34,29 +34,29 @@ The spec has the VM read R2 with a read-only token. Longhorn writes lock files i
 
 ### Task 1: Isolated VM
 
-- [ ] **Step 1:** Download the buckets with `rclone copy` and compare sizes with `rclone check`. Expected: 0 differences.
-- [ ] **Step 2:** `nix build .#nixosConfigurations.restore-test.config.system.build.vm`. Expected: success, `flake.lock` unchanged.
-- [ ] **Step 3:** Start it with `nixos/restore-test/run.sh <share>`. From inside, connect to `192.168.1.31:6443`, `192.168.1.25:443`, `192.168.1.1:80` and `100.67.45.100:22`. Expected: all blocked, `kms.thanaspapa.com:443` reachable.
+- [x] **Step 1:** Download the buckets with `rclone copy` and compare sizes with `rclone check`. Expected: 0 differences.
+- [x] **Step 2:** `nix build .#nixosConfigurations.restore-test.config.system.build.vm`. Expected: success, `flake.lock` unchanged.
+- [x] **Step 3:** Start it with `nixos/restore-test/run.sh <share>`. From inside, connect to `192.168.1.31:6443`, `192.168.1.25:443`, `192.168.1.1:80` and `100.67.45.100:22`. Expected: all blocked, `kms.thanaspapa.com:443` reachable.
 
 ### Task 2: k3s datastore copy
 
-- [ ] **Step 1:** Stop k3s. Unpack the archive into a separate data directory and start `k3s server --disable-agent --secrets-encryption` there with the saved token.
-- [ ] **Step 2:** Count the Secrets and read one through the API. Expected: 138 Secrets, readable values. Stop it and delete the directory.
+- [x] **Step 1:** Stop k3s. Unpack the archive into a separate data directory and start `k3s server --disable-agent --secrets-encryption` there with the saved token.
+- [x] **Step 2:** Count the Secrets and read one through the API. Expected: 138 Secrets, readable values. Stop it and delete the directory.
 
 ### Task 3: Storage and Velero
 
-- [ ] **Step 1:** Install the snapshot controller and snapshot class from `apps/snapshot-controller`, then Longhorn 1.11.1 with the repo's values and the target `s3://homelab-longhorn@auto/`, using a local dummy key. Expected: `BackupTarget` `available: true` and 8 backup volumes listed.
-- [ ] **Step 2:** Install Velero from `apps/velero/values.yaml` with the endpoint changed and the storage location set to `ReadOnly`. Expected: `velero-weekly-20261214224223` is listed.
+- [x] **Step 1:** Install the snapshot controller and snapshot class from `apps/snapshot-controller`, then Longhorn 1.11.1 with the repo's values and the target `s3://homelab-longhorn@auto/`, using a local dummy key. Expected: `BackupTarget` `available: true` and 8 backup volumes listed.
+- [x] **Step 2:** Install Velero from `apps/velero/values.yaml` with the endpoint changed and the storage location set to `ReadOnly`. Expected: `velero-weekly-20261214224223` is listed.
 
 ### Task 4: Restore
 
-- [ ] **Step 1: Vault.** Restore the `vault` namespace and put `vault-kms-credentials` in place. Expected: `vault-0` unseals by itself. List every secret path on both Vaults and compare a hash of each value.
-- [ ] **Step 2: MinIO.** Restore `minio`. Expected: the pod is Ready, and the Barman and Zot buckets list their objects. Record the volume's real size before and after `fstrim`.
-- [ ] **Step 3: Postgres.** Restore `cnpg-system` and the Secrets and object store in `databases`, then create a one-instance cluster with `bootstrap.recovery` from the Barman archive. Expected: it becomes healthy, and its row counts match the baseline, apart from Authentik's task log.
-- [ ] **Step 4: Gitea.** Restore only Gitea's volume and mount it in a pod with no network access. Expected: `git fsck --full` passes on every repository.
-- [ ] **Step 5: Zot.** Restore `registry`. Start a pod from `registry.gentoo.lan/frontends/cntdwn`. Expected: the image is pulled from the restored registry.
+- [x] **Step 1: Vault.** Restore the `vault` namespace and put `vault-kms-credentials` in place. Expected: `vault-0` unseals by itself. List every secret path on both Vaults and compare a hash of each value.
+- [x] **Step 2: MinIO.** Restore `minio`. Expected: the pod is Ready, and the Barman and Zot buckets list their objects. Record the volume's real size before and after `fstrim`.
+- [x] **Step 3: Postgres.** Restore `cnpg-system` and the Secrets and object store in `databases`, then create a one-instance cluster with `bootstrap.recovery` from the Barman archive. Expected: it becomes healthy, and its row counts match the baseline, apart from Authentik's task log.
+- [x] **Step 4: Gitea.** Restore only Gitea's volume and mount it in a pod with no network access. Expected: `git fsck --full` passes on every repository.
+- [x] **Step 5: Zot.** Restore `registry`. Start a pod from `registry.gentoo.lan/frontends/cntdwn`. Expected: the image is pulled from the restored registry.
 
 ### Task 5: Records
 
-- [ ] **Step 1:** Write `docs/runbooks/restore-from-r2.md` from the commands that worked. Update the spec log, the roadmap and `CLAUDE.md`.
-- [ ] **Step 2:** Delete the VM disk, the local copy and the baseline. Commit and push.
+- [x] **Step 1:** Write `docs/runbooks/restore-from-r2.md` from the commands that worked. Update the spec log, the roadmap and `CLAUDE.md`.
+- [x] **Step 2:** Delete the VM disk, the local copy and the baseline. Commit and push.

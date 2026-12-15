@@ -5,7 +5,7 @@ Future work for the `gentoo` cluster. Add an entry when a project comes up, then
 | Project | Status | Next step or decision |
 | --- | --- | --- |
 | Post-quantum cryptography (PQC) migration | Baseline measured in December 2026. Scope open. | Decide whether the internal CA migration belongs in the implementation or the research write-up. Recheck component support before drafting the rollout. |
-| Cloudflare R2 disaster recovery | Weekly backups live since 2026-12-14. Full restore not tested yet. | Restore into an isolated VM and write the runbook. After the 2026-12-20 run, measure the storage a second restore point adds. |
+| Cloudflare R2 disaster recovery | Weekly backups live since 2026-12-14. Full restore tested 2026-12-15 ([runbook](runbooks/restore-from-r2.md)). | Decide where to keep MinIO's images, which upstream no longer publishes. After the 2026-12-20 run, measure the storage a second restore point adds. |
 | UPS-backed wired cluster LAN | Hardware plan recorded in August 2026. Installation status unverified. | Confirm hardware status, then plan the node networking cutover and how to test it. |
 | Automatic recovery after power loss | Vault auto-unseal done 2026-12-10 (Cloudflare Worker KMS, see `CLAUDE.md`). Host auto-boot on AC return unverified. | Check the cachyos BIOS for an AC-recovery setting. |
 | Tailscale and Cloudflare infrastructure as code (IaC) | Done 2026-12-11. | Follow-ups (spec): lock the Tailscale policy editor (aclsExternallyManagedOn), tighten the allow-all policy, put the operator-oauth Secret in Vault, scheduled drift plan. |

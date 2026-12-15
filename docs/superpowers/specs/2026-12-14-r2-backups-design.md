@@ -1,6 +1,6 @@
 # Weekly cluster backups to Cloudflare R2
 
-Date: 2026-12-14 · Status: weekly backups live since 2026-12-14, full restore not tested yet
+Date: 2026-12-14 · Status: weekly backups live since 2026-12-14, full restore tested 2026-12-15
 
 This file is the design and the running record of the project. Each phase appends to the
 [Project log](#project-log).
@@ -161,6 +161,10 @@ It passes when:
 
 The steps and the time taken go in `docs/runbooks/restore-from-r2.md`.
 
+The test ran from a local copy of the buckets instead of a read-only token, because Longhorn writes
+lock files into the backup store during a restore
+([plan](../plans/2026-12-15-r2-restore-test.md)). All five criteria passed on 2026-12-15.
+
 ## Rollout
 
 1. Buckets and token. Check: write, read and delete one object with the token.
@@ -191,6 +195,9 @@ its `AppProject` permissions stay until it is gone.
 - **Volume backups are crash-consistent**, as after a power cut. The restore test checks that Vault,
   MinIO and Gitea recover from that state.
 - **Cloudflare IP ranges can change**, which would block uploads. `BackupTargetUnavailable` covers it.
+- **MinIO's image can no longer be pulled.** Upstream stopped publishing it, so a rebuild on new
+  hardware depends on the copies exported to the workstation (`~/homelab-images/`). Losing the house
+  loses them too. Without MinIO there is no Zot and no Postgres archive. Open.
 
 ## Project log
 
@@ -230,3 +237,38 @@ optional second run to measure growth.
   2 MiB blocks. The stored size is 6.15 GB, but a restored volume may fill up to 45 GB of disk until it
   is trimmed. The restore test checks this.
 - Postgres row counts taken before and after the backup differ only in Authentik's task log tables.
+
+### 2026-12-14/15: alert test
+
+- With the datastore metric file on cachyos moved aside, `K3sDatastoreBackupStale` went pending at
+  23:43:39 and fired an hour later, at 00:43:43. Alertmanager sent it to Discord with no new send
+  failures. The file was put back at 00:54, and the alert resolved and its resolve message was sent.
+
+### 2026-12-15: restore test in an isolated VM
+
+Backup `velero-weekly-20261214224223` was restored into a NixOS VM on the workstation
+(`nixos/restore-test/`). The VM could reach the internet but not the LAN or the tailnet, and it
+read a local copy of the three buckets. Steps and times: `docs/runbooks/restore-from-r2.md`.
+
+- **All five criteria passed.** The datastore copy opened with the saved token in 16 s and its 138
+  Secrets were readable. Vault unsealed through the KMS Worker 95 s after its restore started; its
+  mounts, auth methods, 26 policies and 36 KV secrets hash the same as live. Postgres recovered from
+  Barman in 5 min 33 s, and all 372 tables match the row counts taken before the backup, except
+  Authentik's task log. `git fsck --full` passed on all 6 Gitea repositories, with the same commit
+  counts as live. A pod pulled `frontends/cntdwn` by its live digest from the restored Zot.
+- Postgres ended at 22:37:14, five minutes before the backup began, which is its `archive_timeout`.
+- **MinIO's images are no longer published.** `quay.io/minio/minio` and `quay.io/minio/mc` return
+  401 on quay.io and on Docker Hub. The only copies were in the nodes' containerd caches, where
+  garbage collection can remove them. They were exported to `~/homelab-images/` on the workstation,
+  with digests matching live. A lasting fix is open. Zot cannot hold them, because it stores its
+  data in MinIO. Of the 72 public images in use, only MinIO's are gone.
+- **Zot panics at startup if Authentik's OIDC discovery fails.** In a rebuild either Authentik comes
+  before Zot, or the `openid` block is removed until it does.
+- **The restored MinIO volume took 45.3 GB of disk**, as predicted. Removing its restore snapshot and
+  running `fstrim -m 64M` then `fstrim` brought it to 8.7 GB.
+- Restoring by namespace leaves Velero `PartiallyFailed` for custom resources whose CRDs are not
+  installed (cert-manager, Kyverno reports, VSO, ServiceMonitors). The list to exclude is in the
+  runbook.
+- cert-manager, CNPG and the Barman plugin were installed fresh instead of restored from
+  `cnpg-system`. Gitea's volume was mounted read-only by a plain pod; Gitea itself was not started.
+- The VM, its disk, the bucket copy and the row-count baseline were deleted afterwards.
