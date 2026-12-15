@@ -211,3 +211,21 @@ Tested in the VM with Barman 3.19.1, a 338 MB compressed backup and our current 
   `--min-chunk-size` is needed. Barman's code suggests `snappy` and `lz4` would give uneven parts. That
   wasn't tested, so test a large backup before switching `data.compression` to either.
 - No checksum setting and no newer plugin were needed.
+
+### 2026-12-15: phase 2 done
+
+Postgres has archived to `homelab-postgres` since 11:21 UTC.
+
+| Gate | Result |
+| --- | --- |
+| WAL arrives within 10 minutes | Within a minute of the push, no pod restarted |
+| Restore in the VM equals live | 373 tables, 301,430 rows, no differences, 53 seconds |
+| A broken archive raises the alert | Blocked at 12:37 UTC+1, fired by 13:09, delivered to Discord. After unblocking, all 7 waiting WAL files arrived and the alert cleared within 2 minutes |
+
+- **The first base backup was `completed` but could not be restored.** CNPG took it from a standby, and a
+  standby's backup starts at its last checkpoint. That was before the switch, so the WAL file it needed
+  was only in MinIO. After a `CHECKPOINT` on every instance, a new backup passed. The bad one was
+  deleted. Only the restore test revealed this.
+- Rolling back to MinIO needs the same: checkpoint every instance, then take a base backup.
+- The old archive in MinIO is untouched. R2 holds a full 30-day window from 2027-01-14, the earliest
+  date MinIO may be removed.

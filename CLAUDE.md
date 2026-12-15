@@ -195,6 +195,10 @@ metric not updated within it, and at 30s the audit failure counters were never s
 alert on a VaultStaticSecret's `SecretSynced` condition: it stays `False` after an outage even
 once syncing has recovered. Use `Healthy`/`Ready`.
 
+Postgres is scraped through `apps/postgres/podmonitor.yaml`, because the PodMonitor CNPG creates lacks the
+`release: monitoring` label. `prometheus-rule-postgres.yaml` raises three critical alerts: WAL waiting to
+be archived for 30 minutes, no base backup for 3 days, and missing Postgres metrics.
+
 ## CI/CD for application repos
 
 This repo has no CI workflows of its own. Application source repos (frontends, tools) run their
@@ -404,12 +408,18 @@ at rest (owner's choice), so read access to the buckets is access to every secre
 | All Kubernetes objects, Secrets included | Velero schedule `velero-weekly`, 04:30 (`apps/velero/values.yaml`) | `homelab-velero` | 29 days |
 | Volumes | Velero → CSI `type: bak` snapshot → Longhorn backup | `homelab-longhorn` | With the Velero backup |
 
-- Postgres volumes are skipped (`velero-volume-policy`). Postgres is restored from its Barman archive,
-  which is inside the MinIO volume. The detached `postgres-ha-8` volume is not backed up.
+- Postgres volumes are skipped (`velero-volume-policy`). Postgres archives its WAL continuously to the R2
+  bucket `homelab-postgres` (store `postgres-ha-r2`, since 2026-12-15), with a base backup every two days
+  and 30 days kept by Barman, so it loses about 5 minutes, not a week. Keep `gzip`, the only compression
+  tested with R2. The detached `postgres-ha-8` volume is not backed up.
+- The old Postgres archive in MinIO (store `postgres-ha-store`) stopped on 2026-12-15 and is the rollback.
+  Keep it until 2027-01-14 at least. After switching archives in either direction, `CHECKPOINT` every
+  instance before the first base backup, or that backup can't be restored (see the runbook).
 - In `kubectl`, always write `backups.velero.io` or `backups.longhorn.io`; plain `backup` resolves to
   Longhorn's kind. The Velero CLI is `kubectl -n velero exec deploy/velero -c velero -- /velero ...`.
 - Delete a backup with `velero backup delete`, which also removes its Longhorn data. Never add an R2
-  lifecycle expiry to `homelab-longhorn` or `homelab-velero`: Longhorn backups share blocks.
+  lifecycle expiry to `homelab-longhorn` or `homelab-velero` (Longhorn backups share blocks), or to
+  `homelab-postgres` (Barman deletes what it no longer needs).
 - A Velero backup that fails while uploading its metadata leaves its Longhorn backups behind. Remove
   them by deleting the matching `backups.longhorn.io` and `backupvolumes.longhorn.io` objects.
 - Keep the Velero AWS plugin at 1.14.3 or later. 1.14.2 sends an empty tagging header that R2 rejects.
@@ -423,8 +433,8 @@ at rest (owner's choice), so read access to the buckets is access to every secre
   `docs/runbooks/restore-from-r2.md`. Design and log: `docs/superpowers/specs/2026-12-14-r2-backups-design.md`.
 - **MinIO's images (`quay.io/minio/minio`, `quay.io/minio/mc`) can no longer be pulled from anywhere.**
   Copies are in the R2 bucket `homelab-images` and in `~/homelab-images/` on the workstation. Never
-  prune the nodes' images or bump MinIO's tag without keeping a copy. Zot and the Postgres archive
-  live in MinIO.
+  prune the nodes' images or bump MinIO's tag without keeping a copy; Zot's
+  storage is in MinIO.
 - Zot panics at startup when Authentik's OIDC discovery fails, so in a rebuild Authentik comes first.
 
 ## External services (`external/`)

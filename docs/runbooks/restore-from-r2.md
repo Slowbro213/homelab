@@ -1,7 +1,7 @@
 # Restore from R2
 
-How to bring Vault, MinIO, Zot, Gitea's repositories and Postgres back from the weekly backup in
-Cloudflare R2. The steps below were run end to end on 2026-12-15, restoring backup
+How to bring Vault, MinIO, Zot and Gitea's repositories back from the weekly backup in Cloudflare R2,
+and Postgres from its own archive there. The steps below were run end to end on 2026-12-15, restoring backup
 `velero-weekly-20261214224223` into an isolated VM. Design and log:
 [R2 backups design](../superpowers/specs/2026-12-14-r2-backups-design.md).
 
@@ -16,17 +16,17 @@ Cloudflare R2. The steps below were run end to end on 2026-12-15, restoring back
 | MinIO | All three buckets present as at 22:43. KMS key encrypts and decrypts | 10 min (45 GB volume) |
 | Zot | A pod pulled `frontends/cntdwn` by its live digest through the restored registry | 1 min |
 | Gitea | `git fsck --full` passes on all 6 repositories. Commit counts equal live | 1 min |
-| Postgres | Recovered from Barman. All 372 tables equal the row counts taken before the backup, except Authentik's task log | 5 min 33 s |
+| Postgres | Recovered straight from `homelab-postgres`, with nothing else restored. All 373 tables (301,430 rows) equal live at the chosen point | 53 s |
 
-Postgres ended at 22:37:14, five minutes before the backup began, because WAL reaches MinIO in
-segments closed by `archive_timeout` (5 min). Expect that much data loss for Postgres on top of the
-week between backups.
+Postgres doesn't depend on the weekly backup. Its WAL goes to R2 in segments closed by
+`archive_timeout` (5 min), so expect to lose about 5 minutes. Everything else goes back to the last
+weekly backup, up to a week.
 
 ## Things that will bite
 
 - **MinIO's images are no longer published.** `quay.io/minio/minio:RELEASE.2024-12-18T13-15-44Z` and
   `quay.io/minio/mc:RELEASE.2024-11-21T17-21-54Z` return 401 on quay.io and Docker Hub. On a new
-  machine MinIO stays in `ImagePullBackOff`, and with it Zot and Postgres's archive. Copies are in
+  machine MinIO stays in `ImagePullBackOff`, and Zot with it. Copies are in
   the R2 bucket `homelab-images` and in `~/homelab-images/` on the workstation, next to the RustFS
   images and a `SHA256SUMS`. Download them from the Cloudflare dashboard or with
   `wrangler r2 object get homelab-images/<file> --file <file> --remote`, and import them with
@@ -177,22 +177,61 @@ itself is not started here: it could send webhooks, mail or mirror pushes.
 
 ### 8. Postgres
 
+This step needs internet access, but not MinIO, Vault or Velero: it reads the live archive in R2.
+
 Install cert-manager (chart v1.20.2, values from `.spec.source.helm.valuesObject` of its `Application`), CNPG (chart 0.28.2, defaults)
 and the Barman plugin (`kubectl apply --server-side -f apps/cnpg-barman-plugin/manifest.yaml`). Then:
 
 ```
 kubectl create ns databases
-vl restore create r-db --from-backup <backup> --include-namespaces databases --include-resources secrets,objectstores.barmancloud.cnpg.io --wait
-yq 'del(.spec.plugins) | del(.spec.monitoring) | del(.spec.affinity) | del(.spec.bootstrap) | .spec.instances = 1
-  | .spec.bootstrap.recovery.source = "origin"
-  | .spec.externalClusters = [{"name":"origin","plugin":{"name":"barman-cloud.cloudnative-pg.io",
-      "parameters":{"barmanObjectName":"postgres-ha-store","serverName":"postgres-ha"}}}]' \
-  apps/postgres/cluster.yaml | kubectl apply -f -
+yq 'del(.spec.retentionPolicy)' apps/postgres/objectstore-r2.yaml | kubectl apply -f -
+kubectl apply -f - <<'Y'
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: postgres-ha
+  namespace: databases
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.10-standard-bookworm
+  postgresql:
+    parameters:
+      max_connections: "200"
+  storage:
+    size: 20Gi
+  bootstrap:
+    recovery:
+      source: origin
+  externalClusters:
+    - name: origin
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: postgres-ha-r2
+          serverName: postgres-ha
+Y
 ```
 
-The cluster has no WAL archiver, so it cannot write into the archive it recovers from. Before it
-becomes the real database again, give it a new `serverName` for archiving, or CNPG refuses because
-the archive is not empty. It reached `Cluster in healthy state` in 5 min 33 s.
+The store needs the Secret `databases/postgres-r2-credentials` (`ACCESS_KEY_ID`, `ACCESS_SECRET_KEY`).
+Create it from Vault's `secret/postgres/r2`. If Vault is gone, use the Secret in a Velero backup taken
+after 2026-12-15, or create a new token for the bucket in the Cloudflare dashboard.
+
+This is the tested minimum. Take the image and `max_connections` from `apps/postgres/cluster.yaml` if they
+have changed. To bring back the real cluster, use that file with the same `bootstrap` and
+`externalClusters`; it also needs its TLS and role Secrets.
+
+The cluster has no WAL archiver and the store has no retention policy, so a test can't write to the
+live archive or expire anything in it. Keep it that way. Before the cluster becomes the real database
+again, give it a new `serverName` for archiving, or CNPG refuses because the archive is not empty.
+
+The test on 2026-12-15 stopped at a named point. To do that, add `recoveryTarget` under `.spec.bootstrap.recovery`. A `targetName` also
+needs `backupID`, the name of a folder under `ha-cluster/postgres-ha/base/` that is older than the point.
+
+**After pointing Postgres at a new, empty archive**, run `CHECKPOINT;` on the primary and then on every
+standby before the first base backup. A backup taken from a standby starts at that standby's last
+checkpoint. If that is older than the switch, the backup says `completed` but its first WAL file is
+only in the old archive, and the restore fails with `WAL not found`. This happened on 2026-12-15.
+Check that the `begin_wal` file named in `backup.info` exists under `wals/`.
 
 ### 9. Clean up
 

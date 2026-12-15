@@ -23,6 +23,10 @@
 - Don't delete `~/homelab-images/` or anything in MinIO. MinIO's archive is the rollback.
 - `kubectl` uses full resource names: `backups.postgresql.cnpg.io`, never `backup`.
 
+**Executed 2026-12-15.** Two steps below are wrong as written: the first base backup (Task 5, step 4) needs
+a `CHECKPOINT` on every instance first, and `targetName` (Task 6, step 2) also needs a `backupID`. The
+runbook has the corrected versions.
+
 ## Findings that refine the spec
 
 - **The R2 part-size problem doesn't affect gzip.** This plan first assumed it did and included
@@ -60,7 +64,7 @@
 - Buckets `homelab-images` and `homelab-postgres`.
 - `$SP/env.sh`, which every later command block loads first. Shell variables don't survive between commands.
 
-- [ ] **Step 1: Write the helpers**
+- [x] **Step 1: Write the helpers**
 
 `SP` is the session's scratchpad directory. If a different session runs this plan, replace that path
 everywhere in this file first.
@@ -85,7 +89,7 @@ echo 'unqualified-search-registries = ["docker.io"]' > $SP/registries.conf
 
 Expected: both nodes `Ready`.
 
-- [ ] **Step 2: Check for drift**
+- [x] **Step 2: Check for drift**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh; cd $REPO/external/cloudflare
@@ -94,7 +98,7 @@ sops exec-env ../secrets.yaml 'terraform plan -no-color' | tail -3
 
 Expected: `No changes.` Otherwise stop and resolve the drift.
 
-- [ ] **Step 3: Add the buckets**
+- [x] **Step 3: Add the buckets**
 
 In `external/cloudflare/r2.tf`:
 
@@ -121,7 +125,7 @@ sops exec-env ../secrets.yaml 'terraform apply -no-color tfplan' | tail -2
 cd $REPO && git add external/cloudflare/r2.tf && git commit -m "external: R2 buckets for images and the Postgres archive" && git push
 ```
 
-- [ ] **Step 4: Export the RustFS images**
+- [x] **Step 4: Export the RustFS images**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh; cd ~/homelab-images
@@ -140,7 +144,7 @@ for f in rustfs-*.tar busybox-*.tar; do tar xOf $f index.json | jq -r '.manifest
 
 Expected: five `OK` lines, and the same three digests as in `export.sh`.
 
-- [ ] **Step 5: Upload and compare**
+- [x] **Step 5: Upload and compare**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh; export CLOUDFLARE_ACCOUNT_ID=78672f558d5cdf011519e9dc5f777314
@@ -158,7 +162,7 @@ cd $SP/img-check && sha256sum -c SHA256SUMS && cmp SHA256SUMS ~/homelab-images/S
 
 Expected: five `OK` lines from the downloaded copies, and no output from `cmp`.
 
-- [ ] **Step 6: Start the VM**
+- [x] **Step 6: Start the VM**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh; mkdir -p -m 700 $D/share/r2
@@ -177,7 +181,7 @@ timeout 5 bash -c "</dev/tcp/78672f558d5cdf011519e9dc5f777314.r2.cloudflarestora
 
 Expected: node ready, three `blocked` lines, `R2 reachable`. Any `OPEN` line means the isolation failed: stop the VM.
 
-- [ ] **Step 7: Run the images from the downloaded files**
+- [x] **Step 7: Run the images from the downloaded files**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -196,7 +200,7 @@ V bash -s < $SP/img-pods.sh
 
 Expected: five pods `Completed`. `imagePullPolicy: Never` means they can only have come from the files. If a digest-pinned pod reports `ErrImageNeverPull`, add the missing name with `k3s ctr -n k8s.io images tag <imported name> <name@digest>`, and put that command in the runbook.
 
-- [ ] **Step 8: Clean up and record**
+- [x] **Step 8: Clean up and record**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh; V 'kubectl delete pod minio mc rustfs rc busybox; rm /root/i.tar'; rm -r $SP/img-check
@@ -224,7 +228,7 @@ In `CLAUDE.md`, replace "The copies are the nodes' containerd caches and `~/home
 
 **Produces:** alerts `PostgresWALArchivingStalled`, `PostgresBaseBackupStale`, `PostgresMetricsMissing`. Task 6 relies on the first.
 
-- [ ] **Step 1: Confirm the gap**
+- [x] **Step 1: Confirm the gap**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -237,7 +241,7 @@ bash $SP/prom.sh 'count(cnpg_pg_replication_in_recovery)'
 
 Expected: no output.
 
-- [ ] **Step 2: Write the rules**
+- [x] **Step 2: Write the rules**
 
 `apps/monitoring/config/prometheus-rule-postgres.yaml`:
 
@@ -289,7 +293,7 @@ spec:
 
 Add `  - prometheus-rule-postgres.yaml` after `prometheus-rule-backup.yaml` in `apps/monitoring/config/kustomization.yaml`.
 
-- [ ] **Step 3: Test the rules**
+- [x] **Step 3: Test the rules**
 
 `$SP/rules-test.yaml`. These cases passed on 2026-12-15 against the same expressions:
 
@@ -345,7 +349,7 @@ cd $SP && nix shell nixpkgs#prometheus.cli -c promtool test rules rules-test.yam
 
 Expected: `SUCCESS`.
 
-- [ ] **Step 4: Replace the PodMonitor**
+- [x] **Step 4: Replace the PodMonitor**
 
 `apps/postgres/podmonitor.yaml`:
 
@@ -375,7 +379,7 @@ for d in apps/postgres apps/monitoring/config; do kubectl kustomize $d | K 'kube
 
 Expected: the PodMonitor and the rule are listed, with no error.
 
-- [ ] **Step 5: Deploy and check**
+- [x] **Step 5: Deploy and check**
 
 Commit (`monitoring: scrape Postgres and alert on its backups`; the body says CNPG's PodMonitor lacked the label Prometheus requires), and push. After Argo CD syncs:
 
@@ -400,7 +404,7 @@ Nothing in this task touches the live cluster.
 - `$SP/r2.json` (mode 600): `{"accessKey": "...", "secretKey": "..."}` for `homelab-postgres`. Tasks 4 to 6 use it.
 - The proven `ObjectStore` settings that Task 4 copies.
 
-- [ ] **Step 1: Create the token**
+- [x] **Step 1: Create the token**
 
 In the Cloudflare dashboard, in the owner's browser session: R2 → Manage API tokens → Create Account API token. Name `homelab-postgres`, permission Object Read & Write, only the bucket `homelab-postgres`, no expiry. Write the two values to `$SP/r2.json` with `umask 077`. Then check its scope:
 
@@ -412,7 +416,7 @@ r2 s3 ls s3://homelab-k3s 2>&1 | tail -1
 
 Expected: upload and delete succeed, and listing `homelab-k3s` is `AccessDenied`.
 
-- [ ] **Step 2: Install the operator and plugin in the VM**
+- [x] **Step 2: Install the operator and plugin in the VM**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -423,7 +427,7 @@ V 'kubectl -n cnpg-system wait --for=condition=Available deploy --all --timeout=
 jq '{apiVersion:"v1",kind:"Secret",metadata:{name:"r2",namespace:"proof"},stringData:{ACCESS_KEY_ID:.accessKey,ACCESS_SECRET_KEY:.secretKey}}' $SP/r2.json | V 'kubectl apply -f -'
 ```
 
-- [ ] **Step 3: Create a database with a large backup**
+- [x] **Step 3: Create a database with a large backup**
 
 `$SP/proof.yaml`:
 
@@ -482,7 +486,7 @@ V 'kubectl -n proof exec -i r2-proof-1 -c postgres -- psql -U postgres -d app -A
 
 Expected: `SELECT 4000000`, and one line with the row count and checksum. Random data barely compresses, so the backup is several hundred MB.
 
-- [ ] **Step 4: Control: back up with today's settings**
+- [x] **Step 4: Control: back up with today's settings**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -500,7 +504,7 @@ V 'kubectl -n proof logs r2-proof-1 -c plugin-barman-cloud --tail=400' | grep -i
 
 Expected: `failed`, with an R2 error about part sizes. If it completes, R2 accepts uneven parts after all. Record that and continue; the next step is still needed as a test of the setting.
 
-- [ ] **Step 5: Back up in a single part**
+- [ ] **Step 5: Back up in a single part** (skipped, not needed)
 
 Add to `spec.configuration.data` in `$SP/proof.yaml`:
 
@@ -518,7 +522,7 @@ r2 s3api list-objects-v2 --bucket homelab-postgres --prefix proof/r2-proof/base/
 
 Expected: `completed`, and a `data.tar.gz` of several hundred MB whose ETag ends in `-1`: one part.
 
-- [ ] **Step 6: Restore it, including newer WAL**
+- [x] **Step 6: Restore it, including newer WAL**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -558,7 +562,7 @@ V 'kubectl -n proof exec -i r2-restored-1 -c postgres -- psql -U postgres -d app
 
 Expected: `IDENTICAL`, with 4,100,000 rows. The last 100,000 came only from WAL.
 
-- [ ] **Step 7: Delete an expired backup**
+- [x] **Step 7: Delete an expired backup**
 
 This runs the same binary and version the plugin uses for retention.
 
@@ -598,7 +602,7 @@ r2 s3api list-objects-v2 --bucket homelab-postgres --prefix proof/r2-proof/base/
 
 Expected: the Job completes and only the newest backup's files are listed.
 
-- [ ] **Step 8: Decide**
+- [x] **Step 8: Decide**
 
 | Result | Next |
 | --- | --- |
@@ -607,7 +611,7 @@ Expected: the Job completes and only the newest backup's files are listed.
 | Still failing | Repeat from step 2 with plugin v0.16.0 in the VM. If that passes, upgrading the live plugin becomes its own commit before Task 4 |
 | Still failing | Stop. Record it in the spec and report to the owner: Postgres stays on MinIO and later moves to RustFS |
 
-- [ ] **Step 9: Clean up**
+- [x] **Step 9: Clean up**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -628,7 +632,7 @@ Nothing uses these until Task 5.
 
 **Produces:** `ObjectStore` `postgres-ha-r2` and Secret `postgres-r2-credentials` (keys `ACCESS_KEY_ID`, `ACCESS_SECRET_KEY`) in `databases`.
 
-- [ ] **Step 1: Open a tunnel to Vault**
+- [x] **Step 1: Open a tunnel to Vault**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -653,7 +657,7 @@ chmod 700 $SP/vault-*.sh
 
 Start `$SP/vault-tunnel.sh` in the background. Then `$SP/vault-api.sh GET sys/seal-status | jq .sealed` prints `false`.
 
-- [ ] **Step 2: Store the credential and allow reading it**
+- [x] **Step 2: Store the credential and allow reading it**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -668,7 +672,7 @@ $SP/vault-api.sh GET sys/policies/acl/postgres | jq -r .data.policy | grep path
 
 Expected: version `1`, and the old paths plus the new one.
 
-- [ ] **Step 3: Write the manifests**
+- [x] **Step 3: Write the manifests**
 
 Add after the `postgres-s3-credentials` document in `apps/secrets/vault-sync/static-secrets.yaml`:
 
@@ -767,7 +771,7 @@ spec:
 
 Add `  - objectstore-r2.yaml` to `apps/postgres/kustomization.yaml`.
 
-- [ ] **Step 4: Validate, deploy and check**
+- [x] **Step 4: Validate, deploy and check**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh; cd $REPO
@@ -792,7 +796,7 @@ Expected: `MATCH`, two stores, and no restarted pod.
 
 **Rollback:** revert the commit, then take a base backup into MinIO straight away, because its archive has a gap from the time spent on R2.
 
-- [ ] **Step 1: Check that the cluster is healthy**
+- [x] **Step 1: Check that the cluster is healthy**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -802,7 +806,7 @@ bash $SP/prom.sh 'ALERTS{alertname=~"Postgres.*"}'
 
 Expected: 3 ready instances, the last backup completed, no alerts.
 
-- [ ] **Step 2: Switch**
+- [x] **Step 2: Switch**
 
 In `apps/postgres/cluster.yaml`, set `barmanObjectName: postgres-ha-r2`. Commit (`postgres: archive to R2 instead of MinIO`) and push.
 
@@ -813,7 +817,7 @@ K 'kubectl -n databases get cluster postgres-ha -o jsonpath="{.spec.plugins[0].p
 
 Expected: `postgres-ha-r2 Cluster in healthy state`. If CNPG restarts the instances, it does so one at a time with a switchover, and applications reconnect. Wait until all three are ready.
 
-- [ ] **Step 3: Check that WAL reaches R2**
+- [x] **Step 3: Check that WAL reaches R2**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -826,7 +830,7 @@ r2 s3api list-objects-v2 --bucket homelab-postgres --prefix ha-cluster/postgres-
 
 Expected: the newest object is the last archived WAL file, less than 10 minutes old. If archiving hasn't recovered after 10 minutes, roll back.
 
-- [ ] **Step 4: Take a base backup**
+- [x] **Step 4: Take a base backup**
 
 Until this completes, R2 can't restore anything.
 
@@ -847,7 +851,7 @@ Expected: completed, with a `data.tar.gz` of about 56 MB uploaded in equal parts
 
 **Files:** Modify `apps/security-baseline/network-policies/databases.yaml` (temporarily), `docs/runbooks/restore-from-r2.md`, `CLAUDE.md`, `docs/roadmap.md`, the spec
 
-- [ ] **Step 1: Mark a point and count the live rows**
+- [x] **Step 1: Mark a point and count the live rows**
 
 Counts are taken before and after the restore point. Only tables that didn't change in between are compared.
 
@@ -871,7 +875,7 @@ comm -12 <(sort $SP/live-a) <(sort $SP/live-b) > $SP/live-stable; wc -l $SP/live
 
 Expected: about 370 tables, nearly all stable.
 
-- [ ] **Step 2: Restore that point in the VM**
+- [x] **Step 2: Restore that point in the VM**
 
 Start the VM if it was stopped. The VM reads the real archive here. The restored cluster has no archiver, so it can't write to it.
 
@@ -915,7 +919,7 @@ comm -23 $SP/live-stable $SP/restored
 
 Expected: no output from the last command, so every stable table matches. The scheduled backup runs at 02:00 on odd days; don't let one start between steps 1 and 2, because a named target needs a base backup older than it.
 
-- [ ] **Step 3: Break archiving on purpose**
+- [x] **Step 3: Break archiving on purpose**
 
 This sends one real critical alert to Discord. Delete the Cloudflare rule added in Task 4 from `databases.yaml`, commit as `test: block Postgres from R2 to check the archiving alert`, and push. Force a WAL file and wait 40 minutes:
 
@@ -928,7 +932,7 @@ bash $SP/prom.sh 'ALERTS{alertname="PostgresWALArchivingStalled"}'
 
 Expected: `pending` within minutes, then `firing` for the primary only, and a message in Discord. Databases keep working throughout.
 
-- [ ] **Step 4: Undo it**
+- [x] **Step 4: Undo it**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh; cd $REPO; git revert --no-edit HEAD && git push
@@ -944,7 +948,7 @@ bash $SP/prom.sh 'ALERTS{alertname="PostgresWALArchivingStalled"}'
 
 Expected: 0 files waiting on every instance, no alert, and a resolved message in Discord.
 
-- [ ] **Step 5: Clean up**
+- [x] **Step 5: Clean up**
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh; V poweroff || true
@@ -954,7 +958,7 @@ K 'kubectl -n databases delete backups.postgresql.cnpg.io first-r2-backup'
 
 Deleting the `Backup` object leaves its data in R2. Stop the Vault tunnel.
 
-- [ ] **Step 6: Update the docs**
+- [x] **Step 6: Update the docs**
 
 - `docs/runbooks/restore-from-r2.md`, step 8: use `barmanObjectName: postgres-ha-r2`. State that Postgres needs only its namespace's Secrets and internet access, not MinIO, and that the expected loss is about 5 minutes instead of a week. Remove "and Postgres's archive" from the MinIO images bullet, if it is still there.
 - `CLAUDE.md`, Backups: Postgres is restored from `homelab-postgres` in R2; MinIO's copy of the archive stops at the switch and stays until MinIO is removed. Add "keep gzip" and "never add an expiry to `homelab-postgres`". Zot, but no longer the Postgres archive, lives in MinIO.
