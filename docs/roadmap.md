@@ -10,7 +10,9 @@ Future work for the `gentoo` cluster. Add an entry when a project comes up, then
 | UPS-backed wired cluster LAN | Hardware plan recorded in August 2026. Installation status unverified. | Confirm hardware status, then plan the node networking cutover and how to test it. |
 | Automatic recovery after power loss | Vault auto-unseal done 2026-12-10 (Cloudflare Worker KMS, see `CLAUDE.md`). Host auto-boot on AC return unverified. | Check the cachyos BIOS for an AC-recovery setting. |
 | Tailscale and Cloudflare infrastructure as code (IaC) | Done 2026-12-11. | Follow-ups (spec): lock the Tailscale policy editor (aclsExternallyManagedOn), tighten the allow-all policy, put the operator-oauth Secret in Vault, scheduled drift plan. |
-| Vault token lifetimes | Pinned 2026-12-12 after the chapter 06 review; not started. | Set `token_max_ttl` (and a 1h `token_ttl`) on the 16 Kubernetes-auth roles still on the 32-day default, and lower the `token/` and `kubernetes/` mount `max_lease_ttl`. Check VSO re-login behaviour on one role first. |
+| Vault configuration as code | Done 2026-12-15, with one-hour tokens and a daily snapshot to R2 ([spec](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)). | Test a restore from a daily snapshot. |
+| Single sign-on for admin dashboards | Done 2026-12-15 ([spec](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)). | Decide whether Gitea and Zot also need a group restriction. |
+| Secret rotation with Vault | Next. | Give applications short-lived or rotated database credentials. |
 
 ## Post-quantum cryptography migration
 
@@ -46,8 +48,8 @@ Bring the homelab's external network configuration into version control with Ter
 
 [Tailscale Terraform provider](https://tailscale.com/docs/integrations/terraform-provider) · [Cloudflare Terraform provider](https://developers.cloudflare.com/terraform/)
 
-## Vault token lifetimes
+## Vault and single sign-on
 
-Sixteen of Vault's Kubernetes-auth roles issue tokens with `token_ttl: 0`, which falls through to the mount and system default of 768 hours. No role sets `token_max_ttl`. VSO renews and logs in again on its own, so a one-hour TTL on every role costs nothing in normal operation and shortens the life of a token leaked from VSO's memory from a month to an hour. Left out of the 2026-12-12 hardening on purpose, to change one variable at a time.
+Vault's configuration is in Terraform, and Authentik is the one login for the admin dashboards. Secret rotation, starting with database credentials, is the last part.
 
-[Hardening plan](superpowers/plans/2026-12-12-vault-secrets-hardening.md)
+[Design and project log](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)

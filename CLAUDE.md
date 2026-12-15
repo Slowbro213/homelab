@@ -37,8 +37,8 @@ that points at them.
   actually applies when the source is manifests-only (not every `apps/<x>` dir has one — e.g.
   `apps/redis/manifests` is consumed directly, without kustomize).
 - `external/` — Terraform for what lives outside the cluster: the `thanaspapa.com` Cloudflare
-  zone, tunnel routes, Access and WAF rules (`external/cloudflare`), and the Tailscale policy and
-  DNS preferences (`external/tailscale`). Outside Argo CD's watched path; see
+  zone, tunnel routes, Access and WAF rules (`external/cloudflare`), the Tailscale policy and
+  DNS preferences (`external/tailscale`), and Vault's configuration (`external/vault`). Outside Argo CD's watched path; see
   [External services](#external-services-external) below.
 
 ## The Argo CD `Application` pattern used throughout
@@ -406,6 +406,7 @@ at rest (owner's choice), so read access to the buckets is access to every secre
 | --- | --- | --- | --- |
 | k3s datastore + server token | `k3s-backup.timer` on cachyos, 04:00 (`nixos/modules/k3s-backup.nix`) | `homelab-k3s` | 90 days |
 | All Kubernetes objects, Secrets included | Velero schedule `velero-weekly`, 04:30 (`apps/velero/values.yaml`) | `homelab-velero` | 29 days |
+| Vault | CronJob `vault-snapshot`, Raft snapshot **daily** 03:00 (`apps/vault-snapshot`) | `homelab-vault` | No expiry set |
 | Volumes | Velero → CSI `type: bak` snapshot → Longhorn backup | `homelab-longhorn` | With the Velero backup |
 
 - Postgres volumes are skipped (`velero-volume-policy`). Postgres archives its WAL continuously to the R2
@@ -456,9 +457,24 @@ in `docs/superpowers/specs/2026-12-15-minio-to-rustfs-design.md`.
 - `vault-sync-secrets` has `prune: false`: removing a `VaultStaticSecret` from Git leaves it live, and it has to
   be deleted by hand.
 
+## Single sign-on (Authentik)
+
+Design, tests and problems: `docs/superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md`.
+
+- Argo CD, Grafana, pgAdmin, Vault, Longhorn and Alertmanager require the Authentik group `homelab-admins`,
+  declared in `apps/authentik/blueprints/admin-dashboards.yaml`. Client secrets are at `secret/<app>/oidc`.
+- Clients use Authentik's Tailscale address, and the issuer must match it exactly. Zot alone uses `sso.gentoo.lan`.
+- Longhorn and Alertmanager have no login of their own: their Tailscale Ingresses are in the `authentik`
+  namespace and go through Authentik's embedded proxy. Don't expose them directly again.
+- If Authentik is down: local admin in Argo CD, Grafana and pgAdmin, the root token for Vault, the root login for
+  RustFS, `kubectl port-forward` for Longhorn and Alertmanager.
+- Authentik doesn't retry a failed blueprint until its file changes. After adding one that reads new environment
+  variables, check its status and reapply it.
+- Argo CD itself was installed by hand, but `argocd-cm` and `argocd-rbac-cm` are managed in `apps/argocd/config`.
+
 ## External services (`external/`)
 
-Two Terraform root modules manage what lives outside the cluster. They are applied by hand from
+Three Terraform root modules manage what lives outside Argo CD's reach. They are applied by hand from
 the workstation; unlike `clusters/`, committing them deploys nothing.
 
 - `external/cloudflare` — the `thanaspapa.com` zone settings, DNS records, the `gentoo` tunnel's
@@ -468,6 +484,10 @@ the workstation; unlike `clusters/`, committing them deploys nothing.
   `vault-kms-worker`), and nothing for `curepharm.org` (unrelated site in the same account).
 - `external/tailscale` — the tailnet policy (`policy.hujson`) and DNS preferences. Not devices
   (the operator owns its own) and not OAuth clients (their secrets would land in state).
+- `external/vault` — Vault's mounts, policies, Kubernetes login roles (1 h tokens), audit device and the
+  Authentik login. Not secret values. Use its wrapper, which opens a port-forward and reads the root
+  token from `.env`: `./tf plan -out=tfplan`, then `./tf apply tfplan`. A new `VaultStaticSecret` path
+  needs its policy in `policies/*.hcl` applied first.
 
 State is in the R2 bucket `homelab-tfstate`, one key per stack. Credentials and the two values
 that must not be public in this repo (the Vault KMS access key ID and the chess Access emails)
