@@ -1,0 +1,21 @@
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: postgres-ha-r2
+  namespace: databases
+spec:
+  retentionPolicy: "30d"
+  configuration:
+    destinationPath: s3://homelab-postgres/ha-cluster
+    endpointURL: https://78672f558d5cdf011519e9dc5f777314.r2.cloudflarestorage.com
+    s3Credentials:
+      accessKeyId:
+        name: postgres-r2-credentials
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: postgres-r2-credentials
+        key: ACCESS_SECRET_KEY
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
