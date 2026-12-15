@@ -54,18 +54,6 @@ spec:
         - protocol: TCP
           port: 6443
 
-    # CNPG backups to MinIO
-    - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: minio
-          podSelector:
-            matchLabels:
-              app: minio
-      ports:
-        - protocol: TCP
-          port: 9000
-
     - to:
         - ipBlock:
             cidr: 173.245.48.0/20

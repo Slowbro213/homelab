@@ -58,12 +58,6 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: minio
-          podSelector:
-            matchLabels:
-              app: minio
-        - namespaceSelector:
-            matchLabels:
               kubernetes.io/metadata.name: rustfs
           podSelector:
             matchLabels:

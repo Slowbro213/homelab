@@ -112,12 +112,6 @@ spec:
         - podSelector:
             matchLabels:
               app.kubernetes.io/name: rustfs
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: minio
-          podSelector:
-            matchLabels:
-              app: minio
       ports:
         - protocol: TCP
           port: 9000

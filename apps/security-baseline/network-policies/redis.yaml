@@ -31,9 +31,6 @@ spec:
               kubernetes.io/metadata.name: apps
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: minio
-        - namespaceSelector:
-            matchLabels:
               kubernetes.io/metadata.name: logging
         - namespaceSelector:
             matchLabels:

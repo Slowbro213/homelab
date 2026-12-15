@@ -7,6 +7,5 @@ resources:
   - database-spyal.yaml
   - database-chess.yaml
   - scheduled-backup.yaml
-  - objectstore.yaml
   - objectstore-r2.yaml
   - podmonitor.yaml
