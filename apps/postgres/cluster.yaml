@@ -116,7 +116,7 @@ spec:
       enabled: true
       isWALArchiver: true
       parameters:
-        barmanObjectName: postgres-ha-store
+        barmanObjectName: postgres-ha-r2
   monitoring:
     enablePodMonitor: false
   affinity:
