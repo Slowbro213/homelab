@@ -5,6 +5,7 @@ locals {
     homelab-k3s      = 90
     homelab-images   = null
     homelab-postgres = null
+    homelab-vault    = 30
   }
 }
 
