@@ -27,7 +27,7 @@
 
 - **The R2 part-size problem doesn't affect gzip.** This plan first assumed it did and included
   `--min-chunk-size=1GB`. Task 3's control backup succeeded in 16 equal parts: with gzip, Python's tar
-  writer passes Barman exact 64 KiB blocks. Only `snappy` and `lz4` give uneven parts. The flag was
+  writer passes Barman exact 64 KiB blocks. From the code, only `snappy` and `lz4` would give uneven parts (not tested). The flag was
   dropped, and Task 3 step 5 was skipped.
 - **WAL files are not affected.** They are 16 MB at most and are uploaded in equal parts.
 - **The archiving alert uses the number of WAL files waiting, on the primary only.** It catches an archive that hangs as well as one that fails, and ignores the standbys.
@@ -739,7 +739,7 @@ In `apps/security-baseline/network-policies/databases.yaml`, add to `allow-datab
           port: 443
 ```
 
-`apps/postgres/objectstore-r2.yaml`, plus the checksum block if Task 3 needed it:
+`apps/postgres/objectstore-r2.yaml`:
 
 ```yaml
 apiVersion: barmancloud.cnpg.io/v1
@@ -774,7 +774,7 @@ Add `  - objectstore-r2.yaml` to `apps/postgres/kustomization.yaml`.
 for d in apps/postgres apps/secrets/vault-sync apps/security-baseline; do kubectl kustomize $d | K 'kubectl apply --dry-run=server --server-side --force-conflicts -f - 2>&1' | grep -iE 'error|invalid|postgres-ha-r2|postgres-r2|databases-egress'; done
 ```
 
-Expected: the three objects are listed, with no error. Commit (`postgres: R2 store, credential and egress`; the body gives the reason for `--min-chunk-size`), and push. After the sync:
+Expected: the three objects are listed, with no error. Commit (`postgres: R2 store, credential and egress`), and push. After the sync:
 
 ```bash
 . /tmp/claude-1000/s/292959094318/scratchpad/env.sh
@@ -839,7 +839,7 @@ kubectl -n databases wait --for=jsonpath="{.status.phase}"=completed backups.pos
 r2 s3api list-objects-v2 --bucket homelab-postgres --prefix ha-cluster/postgres-ha/base/ --query 'Contents[].[Key,Size,ETag]' --output text
 ```
 
-Expected: completed, with a `data.tar.gz` of about 56 MB whose ETag ends in `-1`.
+Expected: completed, with a `data.tar.gz` of about 56 MB uploaded in equal parts.
 
 ---
 
@@ -957,7 +957,7 @@ Deleting the `Backup` object leaves its data in R2. Stop the Vault tunnel.
 - [ ] **Step 6: Update the docs**
 
 - `docs/runbooks/restore-from-r2.md`, step 8: use `barmanObjectName: postgres-ha-r2`. State that Postgres needs only its namespace's Secrets and internet access, not MinIO, and that the expected loss is about 5 minutes instead of a week. Remove "and Postgres's archive" from the MinIO images bullet, if it is still there.
-- `CLAUDE.md`, Backups: Postgres is restored from `homelab-postgres` in R2; MinIO's copy of the archive stops at the switch and stays until MinIO is removed. Add the `--min-chunk-size` reason, and "never add an expiry to `homelab-postgres`". Zot, but no longer the Postgres archive, lives in MinIO.
+- `CLAUDE.md`, Backups: Postgres is restored from `homelab-postgres` in R2; MinIO's copy of the archive stops at the switch and stays until MinIO is removed. Add "keep gzip" and "never add an expiry to `homelab-postgres`". Zot, but no longer the Postgres archive, lives in MinIO.
 - `CLAUDE.md`, Alerting: one sentence on the three Postgres alerts.
 - `docs/roadmap.md`: phases 1 and 2 done; next is the plan for the RustFS trial.
 - The spec's project log: measured results, the date of the switch, and the earliest date MinIO may be removed (30 days later).

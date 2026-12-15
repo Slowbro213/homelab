@@ -31,7 +31,7 @@ spec:
             namespace: databases
           annotations:
             summary: "No successful Postgres base backup in the last 3 days"
-            description: "Run `kubectl -n databases get backups.postgresql.cnpg.io` and read the newest one's error. If R2 rejects the upload parts for having different sizes, check that `data.compression` is still gzip: snappy and lz4 do not work with R2."
+            description: "Run `kubectl -n databases get backups.postgresql.cnpg.io` and read the newest one's error. If R2 rejects the upload parts for having different sizes, check that `data.compression` is still gzip, the only setting tested with R2."
         - alert: PostgresMetricsMissing
           expr: absent(cnpg_pg_replication_in_recovery{namespace="databases"} == 0)
           for: 15m
