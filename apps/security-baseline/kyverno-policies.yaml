@@ -81,50 +81,6 @@ spec:
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
-  name: mutate-minio-post-job-security-context
-spec:
-  admission: true
-  background: false
-  emitWarning: false
-  rules:
-    - name: restrict-minio-post-job-containers
-      skipBackgroundRequests: true
-      match:
-        any:
-          - resources:
-              kinds:
-                - Pod
-              namespaces:
-                - minio
-              selector:
-                matchLabels:
-                  app: minio-job
-      mutate:
-        foreach:
-          - list: request.object.spec.containers
-            patchStrategicMerge:
-              spec:
-                containers:
-                  - (name): "{{ element.name }}"
-                    securityContext:
-                      allowPrivilegeEscalation: false
-                      capabilities:
-                        drop:
-                          - ALL
-          - list: request.object.spec.initContainers || `[]`
-            patchStrategicMerge:
-              spec:
-                initContainers:
-                  - (name): "{{ element.name }}"
-                    securityContext:
-                      allowPrivilegeEscalation: false
-                      capabilities:
-                        drop:
-                          - ALL
----
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
-metadata:
   name: audit-image-digest-pinning
 spec:
   admission: true
@@ -142,7 +98,6 @@ spec:
               namespaces:
                 - argocd
                 - vault
-                - minio
                 - registry
                 - rustfs
       validate:
