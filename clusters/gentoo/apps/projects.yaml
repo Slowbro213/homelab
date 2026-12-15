@@ -186,6 +186,8 @@ spec:
       kind: RoleBinding
     - group: secrets.hashicorp.com
       kind: VaultConnection
+    - group: secrets.hashicorp.com
+      kind: VaultAuth
     - group: velero.io
       kind: BackupStorageLocation
     - group: velero.io
@@ -307,3 +309,5 @@ spec:
       kind: VaultConnection
     - group: secrets.hashicorp.com
       kind: VaultStaticSecret
+    - group: secrets.hashicorp.com
+      kind: VaultDynamicSecret

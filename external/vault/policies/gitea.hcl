@@ -13,4 +13,6 @@ path "secret/data/gitea/app-secrets" {
 path "secret/data/gitea/oidc" {
   capabilities = ["read"]
 }
-
+path "database/static-creds/gitea" {
+  capabilities = ["read"]
+}

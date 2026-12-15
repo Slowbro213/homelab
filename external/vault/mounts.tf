@@ -41,6 +41,13 @@ resource "vault_transit_secret_backend_key" "rustfs" {
   }
 }
 
+resource "vault_transit_secret_backend_key" "vso_client_cache" {
+  backend            = vault_mount.transit.path
+  name               = "vso-client-cache"
+  type               = "aes256-gcm96"
+  auto_rotate_period = 7776000
+}
+
 resource "vault_audit" "stdout" {
   type        = "file"
   path        = "stdout"

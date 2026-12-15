@@ -4,4 +4,6 @@ path "secret/data/programmingclub/*" {
 path "secret/data/redis/auth" {
   capabilities = ["read"]
 }
-
+path "database/static-creds/programmingclub" {
+  capabilities = ["read"]
+}

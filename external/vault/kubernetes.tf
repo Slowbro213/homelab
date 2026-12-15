@@ -29,5 +29,5 @@ resource "vault_kubernetes_auth_backend_role" "this" {
   bound_service_account_names      = [lookup(each.value, "service_account", "vault-sync")]
   bound_service_account_namespaces = each.value.namespaces
   token_policies                   = [vault_policy.this["${lookup(each.value, "policy", each.key)}.hcl"].name]
-  token_ttl                        = 3600
+  token_ttl                        = lookup(each.value, "token_ttl", 3600)
 }
