@@ -18,6 +18,9 @@ spec:
           - $values/apps/authentik/values.yaml
     - repoURL: https://github.com/Slowbro213/homelab.git
       targetRevision: HEAD
+      path: apps/authentik/blueprints
+    - repoURL: https://github.com/Slowbro213/homelab.git
+      targetRevision: HEAD
       ref: values
 
   destination:

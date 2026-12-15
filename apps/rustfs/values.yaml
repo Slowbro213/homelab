@@ -1,0 +1,92 @@
+replicaCount: 1
+image:
+  rustfs:
+    tag: 1.0.7@sha256:d56a18b722567850f35bb11f9767d145809e5a98548d4fd3b20fd77318db8774
+  initImage:
+    tag: stable@sha256:b7f3d86d6e84fc17718c48bcde1450807faa2d56704205c697b4bd5df7b9e29f
+mode:
+  standalone:
+    enabled: true
+  distributed:
+    enabled: false
+secret:
+  existingSecret: rustfs-root
+config:
+  rustfs:
+    obs_log_directory: ""
+    obs_environment: production
+extraEnv:
+  - name: RUSTFS_KMS_ENABLE
+    value: "true"
+  - name: RUSTFS_KMS_BACKEND
+    value: vault-transit
+  - name: RUSTFS_KMS_DEFAULT_KEY_ID
+    value: rustfs
+  - name: RUSTFS_KMS_VAULT_ADDRESS
+    value: https://vault.vault.svc.cluster.local:8200
+  - name: RUSTFS_KMS_VAULT_KUBERNETES_ROLE
+    value: rustfs
+  - name: RUSTFS_KMS_VAULT_CA_CERT
+    value: /etc/ssl/gentoo/ca.crt
+  - name: RUSTFS_EXTRA_CA_CERT
+    value: /etc/ssl/gentoo/ca.crt
+  - name: RUSTFS_OUTBOUND_ALLOW_ORIGINS
+    value: https://sso.gentoo.lan
+  - name: RUSTFS_BROWSER_REDIRECT_URL
+    value: https://rustfs-rustfs-tailscale.tail27527e.ts.net
+  - name: RUSTFS_IDENTITY_OPENID_ENABLE
+    value: "on"
+  - name: RUSTFS_IDENTITY_OPENID_DISPLAY_NAME
+    value: Authentik
+  - name: RUSTFS_IDENTITY_OPENID_CONFIG_URL
+    value: https://sso.gentoo.lan/application/o/rustfs/.well-known/openid-configuration
+  - name: RUSTFS_IDENTITY_OPENID_ISSUER
+    value: https://sso.gentoo.lan/application/o/rustfs/
+  - name: RUSTFS_IDENTITY_OPENID_SCOPES
+    value: openid,profile,email
+  - name: RUSTFS_IDENTITY_OPENID_GROUPS_CLAIM
+    value: groups
+  - name: RUSTFS_IDENTITY_OPENID_USERNAME_CLAIM
+    value: preferred_username
+  - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI
+    value: https://rustfs-rustfs-tailscale.tail27527e.ts.net/rustfs/admin/v3/oidc/callback/default
+  - name: RUSTFS_IDENTITY_OPENID_REDIRECT_URI_DYNAMIC
+    value: "off"
+  - name: RUSTFS_IDENTITY_OPENID_CLIENT_ID
+    valueFrom:
+      secretKeyRef:
+        name: rustfs-oidc
+        key: clientId
+  - name: RUSTFS_IDENTITY_OPENID_CLIENT_SECRET
+    valueFrom:
+      secretKeyRef:
+        name: rustfs-oidc
+        key: clientSecret
+extraVolumes:
+  - name: gentoo-internal-ca
+    secret:
+      secretName: gentoo-internal-ca-bundle
+extraVolumeMounts:
+  - name: gentoo-internal-ca
+    mountPath: /etc/ssl/gentoo
+    readOnly: true
+podSecurityContext:
+  fsGroup: 10001
+  fsGroupChangePolicy: OnRootMismatch
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+ingress:
+  enabled: false
+nodeSelector:
+  kubernetes.io/hostname: cachyos
+resources:
+  requests:
+    cpu: 100m
+    memory: 512Mi
+  limits:
+    memory: 2Gi
+storageclass:
+  name: longhorn-replicated
+  dataStorageSize: 20Gi

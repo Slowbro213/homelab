@@ -1,0 +1,23 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rustfs
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: rustfs
+      rules:
+        - alert: RustFSUnavailable
+          expr: |
+            kube_deployment_status_replicas_ready{namespace="rustfs", deployment="rustfs"} < 1
+            or
+            absent(kube_deployment_status_replicas_ready{namespace="rustfs", deployment="rustfs"})
+          for: 10m
+          labels:
+            severity: critical
+            namespace: rustfs
+          annotations:
+            summary: "RustFS has had no ready pod for 10 minutes"
+            description: "Zot cannot serve images and Loki cannot store or read older logs. RustFS stops at startup when Vault is unavailable, so check Vault first, then the rustfs pod's logs."

@@ -36,6 +36,9 @@ spec:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: databases
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: rustfs
       ports:
         - protocol: TCP
           port: 9000

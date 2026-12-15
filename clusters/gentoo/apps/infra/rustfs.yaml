@@ -1,0 +1,31 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rustfs
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-5"
+spec:
+  project: infra
+  sources:
+    - repoURL: https://charts.rustfs.com
+      chart: rustfs
+      targetRevision: 1.0.7
+      helm:
+        releaseName: rustfs
+        valueFiles:
+          - $values/apps/rustfs/values.yaml
+    - repoURL: https://github.com/Slowbro213/homelab.git
+      targetRevision: HEAD
+      path: apps/rustfs/setup
+    - repoURL: https://github.com/Slowbro213/homelab.git
+      targetRevision: HEAD
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: rustfs
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true

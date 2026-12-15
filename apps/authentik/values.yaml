@@ -8,6 +8,10 @@ authentik:
 postgresql:
   enabled: false
 
+blueprints:
+  configMaps:
+    - authentik-blueprints
+
 global:
   env:
     - name: AUTHENTIK_LOG_LEVEL
@@ -23,6 +27,16 @@ global:
       value: verify-full
     - name: AUTHENTIK_POSTGRESQL__SSLROOTCERT
       value: /etc/ssl/gentoo/ca.crt
+    - name: RUSTFS_OIDC_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: authentik-rustfs-oidc
+          key: clientId
+    - name: RUSTFS_OIDC_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: authentik-rustfs-oidc
+          key: clientSecret
 
   volumeMounts:
     - name: gentoo-internal-ca

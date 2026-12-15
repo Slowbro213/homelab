@@ -1,0 +1,15 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: rustfs-tailscale
+  namespace: rustfs
+spec:
+  ingressClassName: tailscale
+  defaultBackend:
+    service:
+      name: rustfs-svc
+      port:
+        number: 9001
+  tls:
+    - hosts:
+        - rustfs-rustfs-tailscale

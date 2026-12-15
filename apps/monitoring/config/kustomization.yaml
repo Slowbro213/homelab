@@ -7,6 +7,7 @@ resources:
   - prometheus-rule-vault.yaml
   - prometheus-rule-backup.yaml
   - prometheus-rule-postgres.yaml
+  - prometheus-rule-rustfs.yaml
   - prometheus-watchdog.yaml
   - alertmanagerconfig-discord.yaml
   - grafana-dashboard-node-health.yaml
