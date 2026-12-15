@@ -1,6 +1,6 @@
 # Replace MinIO with RustFS
 
-Date: 2026-12-15 · Status: approved, [phases 1 and 2 planned](../plans/2026-12-15-images-and-postgres-archive-to-r2.md)
+Date: 2026-12-15 · Status: approved, [phases 1 and 2 done](../plans/2026-12-15-images-and-postgres-archive-to-r2.md)
 
 This file is the design and the running record of the project. Each phase appends to the
 [Project log](#project-log).
