@@ -31,6 +31,17 @@ spec:
           annotations:
             summary: "Vault failed to write an audit entry"
             description: "An audit device failed in the last 10m. stdout/ is the only device, so Vault refuses requests while it fails. Check vault-0's logs."
+        - alert: VaultDatabaseRotationFailed
+          expr: |
+            sum(increase(vault_database_UpdateUser_error{namespace="vault"}[30m])) > 0
+            or
+            count((vault_database_UpdateUser_error{namespace="vault"} > 0) unless vault_database_UpdateUser_error{namespace="vault"} offset 30m) > 0
+          labels:
+            severity: critical
+            namespace: vault
+          annotations:
+            summary: "Vault failed to change a Postgres password"
+            description: "A scheduled or manual rotation failed in the last 30m. Vault keeps retrying and the old password stays valid. Check vault-0's logs and the grants in external/vault/postgres-vault-role.sql."
     - name: vault-secrets-operator
       rules:
         - alert: VaultSecretsOperatorDown
@@ -50,4 +61,4 @@ spec:
             namespace: vault-secrets-operator
           annotations:
             summary: "VSO {{ $labels.controller }} has failed to reconcile for 30m"
-            description: "The {{ $labels.controller }} controller has logged reconcile errors continuously for 30 minutes. Check `kubectl get vaultstaticsecrets -A` and the operator logs."
+            description: "The {{ $labels.controller }} controller has logged reconcile errors continuously for 30 minutes. Check `kubectl get vaultstaticsecrets,vaultdynamicsecrets -A` and the operator logs."
