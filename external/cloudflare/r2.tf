@@ -3,6 +3,8 @@ locals {
     homelab-velero   = null
     homelab-longhorn = null
     homelab-k3s      = 90
+    homelab-images   = null
+    homelab-postgres = null
   }
 }
 
