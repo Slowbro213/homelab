@@ -1,7 +1,7 @@
 # Replace MinIO with RustFS
 
-Date: 2026-12-15 · Status: approved, [phases 1 and 2 done](../plans/2026-12-15-images-and-postgres-archive-to-r2.md),
-[phase 3 planned](../plans/2026-12-15-rustfs-trial-in-vm.md)
+Date: 2026-12-15 · Status: done. Plans: [phases 1 and 2](../plans/2026-12-15-images-and-postgres-archive-to-r2.md),
+[phase 3](../plans/2026-12-15-rustfs-trial-in-vm.md). The waiting times in phases 3 to 5 were waived, see the log.
 
 This file is the design and the running record of the project. Each phase appends to the
 [Project log](#project-log).
@@ -247,3 +247,64 @@ ran on the workstation against a development Vault:
 - MinIO's chart suspends versioning instead of leaving it off, so the live `loki` bucket carries about
   115,000 delete markers. RustFS buckets stay unversioned.
 - Not tested yet: Vault's Kubernetes login, the Authentik login, Zot and Loki on RustFS, and memory over time.
+
+### 2026-12-15: phase 3, the trial
+
+Run in the isolated VM on data restored from the weekly backup.
+
+| Test | Result |
+| --- | --- |
+| Zot | Passed. All 51 images pulled. Push, pull by digest, delete and garbage collection work |
+| Loki | Passed. 1,187,019 restored log lines came back identical |
+| Encryption | Passed. SSE-S3 reported, Transit calls in Vault's audit log, nothing readable on the raw volume |
+| Vault stopped for 10 minutes | Passed. No restarts. Listing worked; **reads, writes and image pulls failed** and recovered within a minute |
+| RustFS starts while Vault is down | Passed. It crash-looped and was ready 30 s after Vault |
+| Crash during writes | Passed. 280 of 280 objects intact after killing the process, 175 of 175 after deleting the pod |
+| Users | Passed. Each was refused on the other bucket |
+| Console | Passed. Authentik login works, and the root login works without Authentik |
+| Memory over 24 hours | Not finished. The owner accepted the risk so as not to wait for it |
+
+- After the 10-minute Vault outage, the first check failed to read 14 of 3,645 acknowledged objects. A check after
+  a RustFS restart read all 3,645, so no data was lost. A second, 90-second outage read 1,465 of 1,465 three times
+  without a restart. The 14 were probably brief read errors during the first check; the cause was not found.
+
+### 2026-12-15: phase 4, Zot and Loki moved
+
+The owner chose speed over the remaining safeguards: no 24-hour gate, no seven-day watch, and no wait until
+2027-01-14 before removing MinIO.
+
+| Check on the live cluster | Result |
+| --- | --- |
+| `zot` copied | 258 objects, 2.91 GiB. All 244 blobs hash to their own digest, the other 14 files equal MinIO's |
+| `loki` copied | 8,351 objects. A copy after the switch found nothing missing |
+| Zot | Pull, push, read back and delete work. An app on both nodes restarted and pulled its image |
+| Loki | Every day sampled since 2026-12-10 can be queried, new logs arrive, no failed chunk writes |
+
+- The first copy of `loki` stopped at 3,431 objects because `rc mirror` cancels everything after one error. Running
+  it again skips what is already there.
+- Copying `zot` with 8 parallel transfers ran the copy pod out of memory at 1 Gi. 3 Gi and 3 transfers worked.
+- **The Authentik login failed at first.** RustFS looks up the provider once, at startup, and it had started before
+  Authentik had created the application. RustFS needs a restart after that.
+
+Created in Vault through the API, for the configuration-as-code project to import:
+
+| Object | Detail |
+| --- | --- |
+| `transit/` | New secrets engine |
+| `transit/keys/rustfs` | `aes256-gcm96`, rotates every 90 days, not exportable, deletion not allowed |
+| `transit/keys/rustfs-internal-kms-probe` | Used by RustFS's own health check |
+| Policies `rustfs-kms`, `rustfs-sync` | The Transit key, and the KV paths below |
+| Kubernetes roles `rustfs`, `rustfs-sync` | ServiceAccounts `rustfs` and `vault-sync` in `rustfs`, one-hour tokens |
+| `secret/rustfs/{root,oidc,zot,loki}` | Generated values |
+| Policies `registry`, `logging`, `authentik` | One added path each: `rustfs/zot`, `rustfs/loki`, `rustfs/oidc` |
+
+### 2026-12-15: phase 5, MinIO removed
+
+- Removed: both Applications (finalizer first, then the files), the namespace, network policies, Kyverno
+  exceptions, eight synced secrets, the old Postgres `ObjectStore`, and in Vault the `minio` role, the `minio`
+  policy, `secret/minio/*` and the `minio` paths in the `logging`, `postgres` and `registry` policies.
+- Point-in-time recovery of Postgres now starts at the first base backup in R2, taken on 2026-12-15. It covers the
+  full 30 days again from 2027-01-14.
+- The weekly backup from 2026-12-14 still contains MinIO's volume, its Secrets and Vault's old data. Keep the MinIO
+  images until it expires on 2027-01-12.
+- **Not tested:** restoring RustFS and Zot from a weekly backup.

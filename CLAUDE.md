@@ -25,7 +25,7 @@ that points at them.
   destination namespace, update the relevant `AppProject` here first or the sync will be
   rejected.
 - `clusters/gentoo/apps/infra/*.yaml` — one `Application` manifest per infra component
-  (cert-manager, gitea, postgres, minio, vault, tailscale-operator, kyverno, falco, ...).
+  (cert-manager, gitea, postgres, rustfs, vault, tailscale-operator, kyverno, falco, ...).
   These typically pull a Helm chart directly from its upstream repo and set `spec.project: infra`.
 - `clusters/gentoo/apps/tailscale/*.yaml`, `clusters/gentoo/apps/secrets/*.yaml`,
   `clusters/gentoo/apps/security-baseline.yaml`, `clusters/gentoo/apps/programmingclub.yaml`,
@@ -35,7 +35,7 @@ that points at them.
   `Application` manifests above (via `path:` for plain manifests, or `valueFiles` /
   `valuesObject` for Helm charts). A `kustomization.yaml` in these directories is what Argo CD
   actually applies when the source is manifests-only (not every `apps/<x>` dir has one — e.g.
-  `apps/minio` and `apps/redis/manifests` are consumed directly, without kustomize).
+  `apps/redis/manifests` is consumed directly, without kustomize).
 - `external/` — Terraform for what lives outside the cluster: the `thanaspapa.com` Cloudflare
   zone, tunnel routes, Access and WAF rules (`external/cloudflare`), and the Tailscale policy and
   DNS preferences (`external/tailscale`). Outside Argo CD's watched path; see
@@ -46,7 +46,7 @@ that points at them.
 Two shapes recur constantly — recognize them before editing an `Application`:
 
 1. **Helm chart + values-from-this-repo, single source list `sources:`** (see
-   `clusters/gentoo/apps/infra/minio.yaml`, `infra/gitea.yaml`): the chart comes from an
+   `clusters/gentoo/apps/infra/rustfs.yaml`, `infra/gitea.yaml`): the chart comes from an
    upstream Helm repo, and its values come either inline (`helm.valuesObject`) or from
    `valueFiles: [$values/apps/<name>/...]` referencing a second source in the same `sources:`
    list with `ref: values` pointing back at this repo.
@@ -225,7 +225,7 @@ login password). The old
   out of the box as `slowking` with **no sudo** — `/etc/rancher/k3s/k3s.yaml` is world-readable
   and picked up automatically (no `KUBECONFIG` needed). **Do all cluster-wide `kubectl` work
   from this node.** It's also on the tailnet alongside every Tailscale-Ingress app (argocd,
-  gitea, grafana, vault, minio, longhorn, authentik, alertmanager).
+  gitea, grafana, vault, rustfs, longhorn, authentik, alertmanager).
 - **`ssh slowking@192.168.1.25`** — sole worker/agent node, hostname `tux` but its **k3s
   node-name is `registry.gentoo.lan`** (matches the cluster name; also where the internal Zot
   registry ingress resolves — `registry.gentoo.lan` → 192.168.1.25). CPU-limited i5-6200U box.
@@ -289,7 +289,7 @@ rendered from `sops.templates."registries.yaml"` in `nixos/modules/k3s-common.ni
 `registry/password`, = the `zot-auth` Secret's `registry-admin` password). **k3s reads
 registries.yaml only at startup** — after changing it, k3s/k3s-agent must restart (a
 `nixos-rebuild switch` does this automatically when the unit closure changes). Zot's storage
-backend is the in-cluster MinIO (bucket `zot`).
+backend is the in-cluster RustFS (bucket `zot`), so image pulls need RustFS, and RustFS needs Vault.
 
 ### Working on the live cluster: keep it lightweight
 
@@ -412,9 +412,9 @@ at rest (owner's choice), so read access to the buckets is access to every secre
   bucket `homelab-postgres` (store `postgres-ha-r2`, since 2026-12-15), with a base backup every two days
   and 30 days kept by Barman, so it loses about 5 minutes, not a week. Keep `gzip`, the only compression
   tested with R2. The detached `postgres-ha-8` volume is not backed up.
-- The old Postgres archive in MinIO (store `postgres-ha-store`) stopped on 2026-12-15 and is the rollback.
-  Keep it until 2027-01-14 at least. After switching archives in either direction, `CHECKPOINT` every
-  instance before the first base backup, or that backup can't be restored (see the runbook).
+- After pointing Postgres at a new archive, `CHECKPOINT` every instance before the first base backup, or that
+  backup can't be restored (see the runbook). The old archive in MinIO was deleted on 2026-12-15, so
+  point-in-time recovery reaches back to that day at most until 2027-01-14.
 - In `kubectl`, always write `backups.velero.io` or `backups.longhorn.io`; plain `backup` resolves to
   Longhorn's kind. The Velero CLI is `kubectl -n velero exec deploy/velero -c velero -- /velero ...`.
 - Delete a backup with `velero backup delete`, which also removes its Longhorn data. Never add an R2
@@ -431,11 +431,30 @@ at rest (owner's choice), so read access to the buckets is access to every secre
 - A full restore was tested on 2026-12-15 in an isolated VM (`nixos/restore-test/`): Vault, MinIO,
   Postgres, Gitea's repositories and Zot came back intact. Steps and gotchas:
   `docs/runbooks/restore-from-r2.md`. Design and log: `docs/superpowers/specs/2026-12-14-r2-backups-design.md`.
-- **MinIO's images (`quay.io/minio/minio`, `quay.io/minio/mc`) can no longer be pulled from anywhere.**
-  Copies are in the R2 bucket `homelab-images` and in `~/homelab-images/` on the workstation. Never
-  prune the nodes' images or bump MinIO's tag without keeping a copy; Zot's
-  storage is in MinIO.
+- MinIO was replaced by RustFS on 2026-12-15. Backups from before that day still contain it, and its images
+  can't be pulled from anywhere. Keep the copies in the R2 bucket `homelab-images` and in `~/homelab-images/`
+  until the last of those backups has expired (2027-01-12).
 - Zot panics at startup when Authentik's OIDC discovery fails, so in a rebuild Authentik comes first.
+
+## Object storage (RustFS)
+
+`clusters/gentoo/apps/infra/rustfs.yaml` runs one RustFS instance pinned to cachyos, on a 20 Gi
+`longhorn-replicated` volume. It serves the buckets `zot` and `loki`. The design, the trial and the move are
+in `docs/superpowers/specs/2026-12-15-minio-to-rustfs-design.md`.
+
+- Both buckets use SSE-S3 with keys in Vault's Transit engine (`transit/keys/rustfs`). RustFS logs in to Vault
+  with its ServiceAccount. **Deleting that key, or losing Vault's data, makes every object unreadable.**
+- While Vault is down, reads and writes fail and image pulls with them. RustFS recovers by itself. If it starts
+  while Vault is down it crash-loops until Vault is back.
+- The Argo CD hook Job in `apps/rustfs/setup` creates buckets, users, policies and encryption on every sync.
+  It is safe to run again. A new bucket goes there.
+- RustFS looks up Authentik **only at startup**. If Authentik was unreachable then, the console's Authentik button
+  answers `provider not discovered` until RustFS restarts. The root login in Vault (`secret/rustfs/root`) always
+  works. Storage itself doesn't need Authentik.
+- The console login comes from an Authentik blueprint in `apps/authentik/blueprints/`. Members of the group
+  `consoleAdmin` are administrators.
+- `vault-sync-secrets` has `prune: false`: removing a `VaultStaticSecret` from Git leaves it live, and it has to
+  be deleted by hand.
 
 ## External services (`external/`)
 

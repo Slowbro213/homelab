@@ -1,6 +1,6 @@
 # Restore from R2
 
-How to bring Vault, MinIO, Zot and Gitea's repositories back from the weekly backup in Cloudflare R2,
+How to bring Vault, object storage, Zot and Gitea's repositories back from the weekly backup in Cloudflare R2,
 and Postgres from its own archive there. The steps below were run end to end on 2026-12-15, restoring backup
 `velero-weekly-20261214224223` into an isolated VM. Design and log:
 [R2 backups design](../superpowers/specs/2026-12-14-r2-backups-design.md).
@@ -24,7 +24,7 @@ weekly backup, up to a week.
 
 ## Things that will bite
 
-- **MinIO's images are no longer published.** `quay.io/minio/minio:RELEASE.2024-12-18T13-15-44Z` and
+- **MinIO's images are no longer published.** Only backups from before 2026-12-15 16:23 UTC need them. `quay.io/minio/minio:RELEASE.2024-12-18T13-15-44Z` and
   `quay.io/minio/mc:RELEASE.2024-11-21T17-21-54Z` return 401 on quay.io and Docker Hub. On a new
   machine MinIO stays in `ImagePullBackOff`, and Zot with it. Copies are in
   the R2 bucket `homelab-images` and in `~/homelab-images/` on the workstation, next to the RustFS
@@ -114,12 +114,15 @@ values are at `.spec.sources[0]`. Reading `.spec.source` gives `null`, and Longh
 backup target. The workstation has no `yq`; use `alias yq='nix shell nixpkgs#yq-go -c yq'`.
 
 ```
-yq '.spec.sources[0].helm.valuesObject' clusters/gentoo/apps/infra/longhorn.yaml > longhorn.yaml
+yq '.spec.sources[0].helm.valuesObject | .extraObjects |= map(select(.kind != "RecurringJob"))' \
+  clusters/gentoo/apps/infra/longhorn.yaml > longhorn.yaml
 yq '.configuration.backupStorageLocation[0].config.s3Url="http://10.0.2.15:9000"
   | .configuration.backupStorageLocation[0].accessMode="ReadOnly"
   | .schedules={} | .metrics.serviceMonitor.enabled=false' apps/velero/values.yaml > velero.yaml
 kubectl kustomize apps/snapshot-controller > snapshot.yaml
 ```
+
+The filter leaves out the `RecurringJob`: on a new cluster Helm would apply it before its CRD exists, and fail.
 
 In the VM: apply the snapshot CRDs, wait for `Established`, then the rest of `snapshot.yaml`.
 Create `longhorn-system/longhorn-backup-credential` (`AWS_ACCESS_KEY_ID`,
@@ -143,9 +146,20 @@ unseal; on a rebuilt cachyos sops-nix renders it too. To compare with live, list
 methods and policies, walk every KV path, and compare a SHA-256 of each secret's data. Pass the
 root token through `kubectl exec -i` stdin, never as an argument.
 
-### 6. MinIO and Zot
+### 6. Object storage and Zot
 
-Import the two MinIO images first (see above). Then:
+**Backups from 2026-12-15 16:23 UTC or later hold RustFS.** This path has not been tested yet. Vault must be
+running and unsealed first (step 5), because RustFS's encryption keys are in its Transit engine.
+
+```
+vl restore create r-rustfs --from-backup <backup> --include-namespaces rustfs,registry --exclude-resources $X --wait
+```
+
+RustFS is ready when `kubectl -n rustfs rollout status deploy/rustfs` returns. It looks up Authentik only at
+startup, so restart it once Authentik runs if you need the console's Authentik login. Then go to "For Zot" below.
+
+**The backup from 2026-12-14 holds MinIO**, with the Postgres archive as it was then. Import the two MinIO images
+first (see above). Then:
 
 ```
 vl restore create r-minio --from-backup <backup> --include-namespaces minio,registry --exclude-resources $X --wait
@@ -177,7 +191,7 @@ itself is not started here: it could send webhooks, mail or mirror pushes.
 
 ### 8. Postgres
 
-This step needs internet access, but not MinIO, Vault or Velero: it reads the live archive in R2.
+This step needs internet access, but not RustFS, Vault or Velero: it reads the live archive in R2.
 
 Install cert-manager (chart v1.20.2, values from `.spec.source.helm.valuesObject` of its `Application`), CNPG (chart 0.28.2, defaults)
 and the Barman plugin (`kubectl apply --server-side -f apps/cnpg-barman-plugin/manifest.yaml`). Then:
