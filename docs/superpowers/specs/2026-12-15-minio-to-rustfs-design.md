@@ -1,6 +1,6 @@
 # Replace MinIO with RustFS
 
-Date: 2026-12-15 · Status: design, awaiting review
+Date: 2026-12-15 · Status: approved, [phases 1 and 2 planned](../plans/2026-12-15-images-and-postgres-archive-to-r2.md)
 
 This file is the design and the running record of the project. Each phase appends to the
 [Project log](#project-log).
@@ -55,8 +55,8 @@ Out of scope:
 - **Losing Vault's data loses the RustFS data.** Both buckets are replaceable: images can be rebuilt,
   and Loki keeps seven days.
 
-If the first point is unacceptable, RustFS can use a fixed key from a Secret, as MinIO does. Objects
-written that way have to be rewritten to move to Vault later.
+The owner accepted the first point on 2026-12-15. The alternative was a fixed key from a Secret, as
+MinIO has; objects written that way would have to be rewritten to move to Vault later.
 
 ## Target
 
@@ -181,3 +181,10 @@ MinIO images stay in R2 until the last backup containing its volume has expired,
 - Checked before writing: MinIO's consumers, the RustFS 1.0.7 source and chart, RustFS's 44 security
   advisories (the newest, published 2026-12-08, is fixed in 1.0.2), and the upstream Barman reports.
 - Found that Postgres metrics were never collected. The fix is part of phase 2.
+
+### 2026-12-15: approved, phases 1 and 2 planned
+
+- The owner accepted the dependency on Vault, and the upload of the image files to R2.
+- Barman starts a new upload part after about 21 MB and our compressed base backup is 56 MB, so the
+  R2 part-size problem would affect us today. The plan tests `--min-chunk-size=1GB`.
+- Added a third Postgres alert: no base backup for three days.

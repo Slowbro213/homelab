@@ -6,7 +6,7 @@ Future work for the `gentoo` cluster. Add an entry when a project comes up, then
 | --- | --- | --- |
 | Post-quantum cryptography (PQC) migration | Baseline measured in December 2026. Scope open. | Decide whether the internal CA migration belongs in the implementation or the research write-up. Recheck component support before drafting the rollout. |
 | Cloudflare R2 disaster recovery | Weekly backups live since 2026-12-14. Full restore tested 2026-12-15 ([runbook](runbooks/restore-from-r2.md)). | After the 2026-12-20 run, measure the storage a second restore point adds. |
-| Replace MinIO with RustFS | Design written 2026-12-15 ([spec](superpowers/specs/2026-12-15-minio-to-rustfs-design.md)). | Review the spec, then plan phase 1 (save the images) and phase 2 (Postgres archive to R2). |
+| Replace MinIO with RustFS | Design approved and phases 1 and 2 planned 2026-12-15 ([spec](superpowers/specs/2026-12-15-minio-to-rustfs-design.md), [plan](superpowers/plans/2026-12-15-images-and-postgres-archive-to-r2.md)). | Run the plan: save the images, then move the Postgres archive to R2. |
 | UPS-backed wired cluster LAN | Hardware plan recorded in August 2026. Installation status unverified. | Confirm hardware status, then plan the node networking cutover and how to test it. |
 | Automatic recovery after power loss | Vault auto-unseal done 2026-12-10 (Cloudflare Worker KMS, see `CLAUDE.md`). Host auto-boot on AC return unverified. | Check the cachyos BIOS for an AC-recovery setting. |
 | Tailscale and Cloudflare infrastructure as code (IaC) | Done 2026-12-11. | Follow-ups (spec): lock the Tailscale policy editor (aclsExternallyManagedOn), tighten the allow-all policy, put the operator-oauth Secret in Vault, scheduled drift plan. |
