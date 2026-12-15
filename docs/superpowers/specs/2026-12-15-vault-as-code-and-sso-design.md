@@ -29,7 +29,7 @@ Decisions:
 ### Daily snapshot
 
 The CronJob `vault-snapshot` takes a Raft snapshot at 03:00 UTC and uploads it to the R2 bucket
-`homelab-vault`. Its Vault role can only take a snapshot and read its own R2 key. The alert
+`homelab-vault`, where it is kept for 30 days. Its Vault role can only take a snapshot and read its own R2 key. The alert
 `VaultSnapshotStale` fires after two days without a success. The weekly volume backup remains.
 
 A snapshot is encrypted by Vault's seal, so restoring it needs the KMS Worker's `MASTER_KEYS`.

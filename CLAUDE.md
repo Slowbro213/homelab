@@ -406,7 +406,7 @@ at rest (owner's choice), so read access to the buckets is access to every secre
 | --- | --- | --- | --- |
 | k3s datastore + server token | `k3s-backup.timer` on cachyos, 04:00 (`nixos/modules/k3s-backup.nix`) | `homelab-k3s` | 90 days |
 | All Kubernetes objects, Secrets included | Velero schedule `velero-weekly`, 04:30 (`apps/velero/values.yaml`) | `homelab-velero` | 29 days |
-| Vault | CronJob `vault-snapshot`, Raft snapshot **daily** 03:00 (`apps/vault-snapshot`) | `homelab-vault` | No expiry set |
+| Vault | CronJob `vault-snapshot`, Raft snapshot **daily** 03:00 (`apps/vault-snapshot`) | `homelab-vault` | 30 days |
 | Volumes | Velero → CSI `type: bak` snapshot → Longhorn backup | `homelab-longhorn` | With the Velero backup |
 
 - Postgres volumes are skipped (`velero-volume-policy`). Postgres archives its WAL continuously to the R2
@@ -485,7 +485,7 @@ the workstation; unlike `clusters/`, committing them deploys nothing.
 - `external/tailscale` — the tailnet policy (`policy.hujson`) and DNS preferences. Not devices
   (the operator owns its own) and not OAuth clients (their secrets would land in state).
 - `external/vault` — Vault's mounts, policies, Kubernetes login roles (1 h tokens), audit device and the
-  Authentik login. Not secret values. Use its wrapper, which opens a port-forward and reads the root
+  Authentik login. Not secret values. Use its wrapper, which reads the root
   token from `.env`: `./tf plan -out=tfplan`, then `./tf apply tfplan`. A new `VaultStaticSecret` path
   needs its policy in `policies/*.hcl` applied first.
 
