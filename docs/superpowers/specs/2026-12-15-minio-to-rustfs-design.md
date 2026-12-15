@@ -262,7 +262,7 @@ Run in the isolated VM on data restored from the weekly backup.
 | Crash during writes | Passed. 280 of 280 objects intact after killing the process, 175 of 175 after deleting the pod |
 | Users | Passed. Each was refused on the other bucket |
 | Console | Passed. Authentik login works, and the root login works without Authentik |
-| Memory over 24 hours | Not finished. The owner accepted the risk so as not to wait for it |
+| Memory over 24 hours | Stopped after 2.4 hours, because the owner accepted the risk: 121 MiB on average, 247 MiB at the peak. The trial VM was deleted on 2026-12-15 |
 
 - After the 10-minute Vault outage, the first check failed to read 14 of 3,645 acknowledged objects. A check after
   a RustFS restart read all 3,645, so no data was lost. A second, 90-second outage read 1,465 of 1,465 three times
