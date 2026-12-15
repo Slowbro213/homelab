@@ -57,7 +57,7 @@ spec:
       # spyal; mind the ordering hazard described above it.
       - name: chess
         ensure: present
-        login: true
+        login: false
         superuser: false
         createdb: false
         createrole: false
