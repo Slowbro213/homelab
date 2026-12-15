@@ -17,8 +17,8 @@ spec:
     serverCASecret: postgres-ha-server-tls
   managed:
     roles:
-      # Owner of the `pclub` database (see database-programmingclub.yaml). The password comes
-      # from Vault via the programmingclub-db VaultStaticSecret in this namespace.
+      # Owner of the `pclub` database (see database-programmingclub.yaml). Vault
+      # rotates the password (external/vault/database.tf), so no passwordSecret here.
       # connectionLimit and inherit are defaulted by CNPG; spelling them out keeps ArgoCD
       # from reporting the cluster as permanently OutOfSync against the mutated live object.
       - name: pclub
@@ -29,11 +29,8 @@ spec:
         createrole: false
         inherit: true
         connectionLimit: -1
-        passwordSecret:
-          name: programmingclub-db
       # Owner of the `spyal` database (see database-spyal.yaml). Same shape as
-      # pclub above: password from Vault via the spyal-db VaultStaticSecret in
-      # this namespace, CNPG defaults spelled out for the same OutOfSync reason.
+      # pclub above, CNPG defaults spelled out for the same OutOfSync reason.
       #
       # Ordering hazard when adding a role here: the operator only grants the
       # instance manager's Role `get` on the new passwordSecret *by name* as
@@ -56,8 +53,6 @@ spec:
         createrole: false
         inherit: true
         connectionLimit: -1
-        passwordSecret:
-          name: spyal-db
       # Owner of the `chess` database (see database-chess.yaml). Same shape as
       # spyal; mind the ordering hazard described above it.
       - name: chess
@@ -68,8 +63,6 @@ spec:
         createrole: false
         inherit: true
         connectionLimit: -1
-        passwordSecret:
-          name: chess-db
       # Administrative login used only by the tailnet-only pgAdmin deployment.
       # The credential is generated in Vault and synced independently into the
       # databases and pgadmin namespaces.

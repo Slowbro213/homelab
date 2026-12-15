@@ -23,6 +23,11 @@ global:
       value: "5432"
     - name: AUTHENTIK_POSTGRESQL__NAME
       value: authentik
+    - name: AUTHENTIK_POSTGRESQL__PASSWORD
+      valueFrom:
+        secretKeyRef:
+          name: authentik-db
+          key: password
     - name: AUTHENTIK_POSTGRESQL__SSLMODE
       value: verify-full
     - name: AUTHENTIK_POSTGRESQL__SSLROOTCERT
