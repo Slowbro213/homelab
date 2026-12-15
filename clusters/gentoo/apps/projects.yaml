@@ -34,7 +34,6 @@ spec:
   description: Infra project - owns controllers, CRDs, webhooks, storage, networking, core services. Whitelists below reflect the exact kinds live in each Application's status.resources as of 2026-08-11; a chart change adding a new kind needs this list extended.
   sourceRepos:
     - https://charts.longhorn.io/
-    - https://charts.min.io/
     - https://charts.rustfs.com
     - https://grafana.github.io/helm-charts
     - https://helm.releases.hashicorp.com
@@ -65,8 +64,6 @@ spec:
       namespace: vault
     - server: https://kubernetes.default.svc
       namespace: vault-secrets-operator
-    - server: https://kubernetes.default.svc
-      namespace: minio
     - server: https://kubernetes.default.svc
       namespace: rustfs
     - server: https://kubernetes.default.svc
