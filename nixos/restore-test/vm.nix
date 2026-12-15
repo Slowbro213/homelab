@@ -8,7 +8,7 @@
   networking.enableIPv6 = false;
   networking.nameservers = [ "1.1.1.1" ];
   networking.dhcpcd.extraConfig = "nohook resolv.conf";
-  networking.hosts."10.0.2.15" = [ "registry.gentoo.lan" ];
+  networking.hosts."10.0.2.15" = [ "registry.gentoo.lan" "rustfs.gentoo.lan" "sso.gentoo.lan" ];
 
   virtualisation = {
     graphics = false;
@@ -71,7 +71,7 @@
 
   environment.variables.KUBECONFIG = "/etc/rancher/k3s/k3s.yaml";
   environment.systemPackages = with pkgs; [
-    cryptsetup git jq kubernetes-helm nfs-utils openiscsi rclone sqlite vault-bin zstd
+    cryptsetup git jq kubernetes-helm nfs-utils openiscsi rclone skopeo sqlite vault-bin zstd
   ];
   nixpkgs.config.allowUnfree = true;
 }
