@@ -127,18 +127,10 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: longhorn-system
-      ports:
-        - protocol: TCP
-          port: 8000
-    - to:
-        - namespaceSelector:
-            matchLabels:
               kubernetes.io/metadata.name: rustfs
       ports:
         - protocol: TCP
           port: 9001
-    # Grafana and Alertmanager
     - to:
         - namespaceSelector:
             matchLabels:
@@ -146,8 +138,6 @@ spec:
       ports:
         - protocol: TCP
           port: 3000
-        - protocol: TCP
-          port: 9093
     - to:
         - namespaceSelector:
             matchLabels:

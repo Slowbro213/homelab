@@ -14,6 +14,8 @@ data:
           "Port": 5432,
           "MaintenanceDB": "postgres",
           "Username": "pgadmin",
+          "Shared": true,
+          "SharedUsername": "pgadmin",
           "ConnectionParameters": {
             "sslmode": "verify-full",
             "sslrootcert": "/etc/ssl/gentoo/ca.crt",

@@ -84,15 +84,9 @@ spec:
         - protocol: TCP
           port: 8200
     - to:
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: kube-system
-          podSelector:
-            matchLabels:
-              app.kubernetes.io/name: traefik
+        - ipBlock:
+            cidr: 100.64.0.0/10
       ports:
-        - protocol: TCP
-          port: 8443
         - protocol: TCP
           port: 443
 ---

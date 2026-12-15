@@ -31,7 +31,7 @@ extraEnv:
   - name: RUSTFS_EXTRA_CA_CERT
     value: /etc/ssl/gentoo/ca.crt
   - name: RUSTFS_OUTBOUND_ALLOW_ORIGINS
-    value: https://sso.gentoo.lan
+    value: https://authentik-authentik-tailscale.tail27527e.ts.net
   - name: RUSTFS_BROWSER_REDIRECT_URL
     value: https://rustfs-rustfs-tailscale.tail27527e.ts.net
   - name: RUSTFS_IDENTITY_OPENID_ENABLE
@@ -39,9 +39,9 @@ extraEnv:
   - name: RUSTFS_IDENTITY_OPENID_DISPLAY_NAME
     value: Authentik
   - name: RUSTFS_IDENTITY_OPENID_CONFIG_URL
-    value: https://sso.gentoo.lan/application/o/rustfs/.well-known/openid-configuration
+    value: https://authentik-authentik-tailscale.tail27527e.ts.net/application/o/rustfs/.well-known/openid-configuration
   - name: RUSTFS_IDENTITY_OPENID_ISSUER
-    value: https://sso.gentoo.lan/application/o/rustfs/
+    value: https://authentik-authentik-tailscale.tail27527e.ts.net/application/o/rustfs/
   - name: RUSTFS_IDENTITY_OPENID_SCOPES
     value: openid,profile,email
   - name: RUSTFS_IDENTITY_OPENID_GROUPS_CLAIM

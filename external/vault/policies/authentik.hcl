@@ -4,4 +4,15 @@ path "secret/data/authentik/config" {
 path "secret/data/rustfs/oidc" {
   capabilities = ["read"]
 }
-
+path "secret/data/argocd/oidc" {
+  capabilities = ["read"]
+}
+path "secret/data/grafana/oidc" {
+  capabilities = ["read"]
+}
+path "secret/data/pgadmin/oidc" {
+  capabilities = ["read"]
+}
+path "secret/data/vault/oidc" {
+  capabilities = ["read"]
+}

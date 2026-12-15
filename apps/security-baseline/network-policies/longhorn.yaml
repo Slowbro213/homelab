@@ -111,15 +111,19 @@ spec:
       ports:
         - protocol: TCP
 
-    # Allow the dedicated Tailscale ingress to reach the Longhorn frontend service.
+    # Allow Authentik's proxy to reach the Longhorn frontend service.
     # NetworkPolicy ports match the pod's real destination port, not the Service's
     # advertised one: longhorn-frontend listens on 80 but targetPort "http" is
     # container port 8000 (confirmed live via the Service's Endpoints), so this
-    # has to be 8000 or the Tailscale ingress proxy 502s trying to reach it.
+    # has to be 8000 or the proxy 502s trying to reach it.
     - from:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: tailscale
+              kubernetes.io/metadata.name: authentik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: authentik
+              app.kubernetes.io/component: server
       ports:
         - protocol: TCP
           port: 8000

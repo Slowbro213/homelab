@@ -23,7 +23,7 @@ spec:
   policyTypes:
     - Ingress
   ingress:
-    # Grafana and Alertmanager via Traefik or Tailscale only
+    # Grafana via Traefik or Tailscale only
     - from:
         - namespaceSelector:
             matchLabels:
@@ -37,8 +37,6 @@ spec:
       ports:
         - protocol: TCP
           port: 3000
-        - protocol: TCP
-          port: 9093
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -440,3 +438,46 @@ spec:
       ports:
         - protocol: TCP
           port: 8085
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-grafana-to-authentik
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: grafana
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 100.64.0.0/10
+      ports:
+        - protocol: TCP
+          port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-alertmanager-ingress-from-authentik
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: alertmanager
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: authentik
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: authentik
+              app.kubernetes.io/component: server
+      ports:
+        - protocol: TCP
+          port: 9093

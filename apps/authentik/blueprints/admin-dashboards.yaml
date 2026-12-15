@@ -1,0 +1,196 @@
+version: 1
+metadata:
+  name: admin-dashboards
+entries:
+  - model: authentik_core.group
+    id: admins
+    identifiers:
+      name: homelab-admins
+    attrs:
+      users:
+        - !Find [authentik_core.user, [username, thanas-papa]]
+  - model: authentik_providers_oauth2.oauth2provider
+    id: argocd-provider
+    identifiers:
+      name: argocd
+    attrs:
+      client_type: confidential
+      client_id: argocd
+      client_secret: !Env ARGOCD_OIDC_CLIENT_SECRET
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      issuer_mode: per_provider
+      redirect_uris:
+        - matching_mode: strict
+          url: https://argocd-argocd-tailscale.tail27527e.ts.net/auth/callback
+        - matching_mode: strict
+          url: http://localhost:8085/auth/callback
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+  - model: authentik_core.application
+    id: argocd-application
+    identifiers:
+      slug: argocd
+    attrs:
+      name: Argo CD
+      provider: !KeyOf argocd-provider
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 0
+      target: !KeyOf argocd-application
+      group: !KeyOf admins
+  - model: authentik_providers_oauth2.oauth2provider
+    id: grafana-provider
+    identifiers:
+      name: grafana
+    attrs:
+      client_type: confidential
+      client_id: grafana
+      client_secret: !Env GRAFANA_OIDC_CLIENT_SECRET
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      issuer_mode: per_provider
+      redirect_uris:
+        - matching_mode: strict
+          url: https://monitoring-grafana-tailscale.tail27527e.ts.net/login/generic_oauth
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+  - model: authentik_core.application
+    id: grafana-application
+    identifiers:
+      slug: grafana
+    attrs:
+      name: Grafana
+      provider: !KeyOf grafana-provider
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 0
+      target: !KeyOf grafana-application
+      group: !KeyOf admins
+  - model: authentik_providers_oauth2.oauth2provider
+    id: pgadmin-provider
+    identifiers:
+      name: pgadmin
+    attrs:
+      client_type: confidential
+      client_id: pgadmin
+      client_secret: !Env PGADMIN_OIDC_CLIENT_SECRET
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      issuer_mode: per_provider
+      redirect_uris:
+        - matching_mode: strict
+          url: https://pgadmin-pgadmin-tailscale.tail27527e.ts.net/oauth2/authorize
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+  - model: authentik_core.application
+    id: pgadmin-application
+    identifiers:
+      slug: pgadmin
+    attrs:
+      name: pgAdmin
+      provider: !KeyOf pgadmin-provider
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 0
+      target: !KeyOf pgadmin-application
+      group: !KeyOf admins
+  - model: authentik_providers_oauth2.oauth2provider
+    id: vault-provider
+    identifiers:
+      name: vault
+    attrs:
+      client_type: confidential
+      client_id: vault
+      client_secret: !Env VAULT_OIDC_CLIENT_SECRET
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+      signing_key: !Find [authentik_crypto.certificatekeypair, [name, authentik Self-signed Certificate]]
+      include_claims_in_id_token: true
+      issuer_mode: per_provider
+      redirect_uris:
+        - matching_mode: strict
+          url: https://vault-vault-tailscale.tail27527e.ts.net/ui/vault/auth/oidc/oidc/callback
+        - matching_mode: strict
+          url: http://localhost:8250/oidc/callback
+      property_mappings:
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-openid]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-email]]
+        - !Find [authentik_providers_oauth2.scopemapping, [managed, goauthentik.io/providers/oauth2/scope-profile]]
+  - model: authentik_core.application
+    id: vault-application
+    identifiers:
+      slug: vault
+    attrs:
+      name: Vault
+      provider: !KeyOf vault-provider
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 0
+      target: !KeyOf vault-application
+      group: !KeyOf admins
+  - model: authentik_providers_proxy.proxyprovider
+    id: longhorn-provider
+    identifiers:
+      name: longhorn
+    attrs:
+      mode: proxy
+      external_host: https://longhorn-system-longhorn-tailscale.tail27527e.ts.net
+      internal_host: http://longhorn-frontend.longhorn-system.svc.cluster.local
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+  - model: authentik_core.application
+    id: longhorn-application
+    identifiers:
+      slug: longhorn
+    attrs:
+      name: Longhorn
+      provider: !KeyOf longhorn-provider
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 0
+      target: !KeyOf longhorn-application
+      group: !KeyOf admins
+  - model: authentik_providers_proxy.proxyprovider
+    id: alertmanager-provider
+    identifiers:
+      name: alertmanager
+    attrs:
+      mode: proxy
+      external_host: https://monitoring-alertmanager-tailscale.tail27527e.ts.net
+      internal_host: http://monitoring-kube-prometheus-alertmanager.monitoring.svc.cluster.local:9093
+      authorization_flow: !Find [authentik_flows.flow, [slug, default-provider-authorization-implicit-consent]]
+      invalidation_flow: !Find [authentik_flows.flow, [slug, default-provider-invalidation-flow]]
+  - model: authentik_core.application
+    id: alertmanager-application
+    identifiers:
+      slug: alertmanager
+    attrs:
+      name: Alertmanager
+      provider: !KeyOf alertmanager-provider
+  - model: authentik_policies.policybinding
+    identifiers:
+      order: 0
+      target: !KeyOf alertmanager-application
+      group: !KeyOf admins
+  - model: authentik_outposts.outpost
+    identifiers:
+      managed: goauthentik.io/outposts/embedded
+    attrs:
+      providers:
+        - !KeyOf longhorn-provider
+        - !KeyOf alertmanager-provider
+      config:
+        authentik_host: https://authentik-authentik-tailscale.tail27527e.ts.net

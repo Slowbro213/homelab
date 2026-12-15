@@ -6,4 +6,5 @@ generatorOptions:
 configMapGenerator:
   - name: authentik-blueprints
     files:
+      - admin-dashboards.yaml
       - rustfs.yaml

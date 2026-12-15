@@ -72,6 +72,25 @@ spec:
               secretKeyRef:
                 name: loki-basic-auth
                 key: password
+            GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+              secretKeyRef:
+                name: grafana-oidc
+                key: clientSecret
+
+          grafana.ini:
+            server:
+              root_url: https://monitoring-grafana-tailscale.tail27527e.ts.net
+            auth.generic_oauth:
+              enabled: true
+              name: Authentik
+              client_id: grafana
+              scopes: openid profile email
+              auth_url: https://authentik-authentik-tailscale.tail27527e.ts.net/application/o/authorize/
+              token_url: https://authentik-authentik-tailscale.tail27527e.ts.net/application/o/token/
+              api_url: https://authentik-authentik-tailscale.tail27527e.ts.net/application/o/userinfo/
+              use_pkce: true
+              allow_assign_grafana_admin: true
+              role_attribute_path: contains(groups[*], 'homelab-admins') && 'GrafanaAdmin' || 'Viewer'
 
           admin:
             existingSecret: grafana-secrets

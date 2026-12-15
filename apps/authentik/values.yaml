@@ -38,6 +38,16 @@ global:
           name: authentik-rustfs-oidc
           key: clientSecret
 
+  envFrom:
+    - secretRef:
+        name: authentik-argocd-oidc
+    - secretRef:
+        name: authentik-grafana-oidc
+    - secretRef:
+        name: authentik-pgadmin-oidc
+    - secretRef:
+        name: authentik-vault-oidc
+
   volumeMounts:
     - name: gentoo-internal-ca
       mountPath: /etc/ssl/gentoo
