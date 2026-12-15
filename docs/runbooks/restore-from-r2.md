@@ -247,6 +247,20 @@ checkpoint. If that is older than the switch, the backup says `completed` but it
 only in the old archive, and the restore fails with `WAL not found`. This happened on 2026-12-15.
 Check that the `begin_wal` file named in `backup.info` exists under `wals/`.
 
+#### Database passwords after a restore
+
+Not tested. If Postgres or Vault comes back from an older point than the other, Vault's passwords no longer match
+those in Postgres. Postgres keeps running, but applications can't log in. With both of them running:
+
+1. On the primary, as `postgres`, run `external/vault/postgres-vault-role.sql`, then set any new password for the
+   role `vault`.
+2. Write that password to Vault: `database/config/postgres-ha`, field `password`. Then call
+   `database/rotate-root/postgres-ha`, so only Vault knows it.
+3. Call `database/rotate-role/<name>` for `authentik`, `gitea`, `programmingclub` and `spyal`.
+4. Force a sync of all five:
+   `kubectl -n <ns> annotate vaultdynamicsecret <ns>-db vso.secrets.hashicorp.com/force-sync=$(date +%s) --overwrite`
+5. Drop temporary chess users left from before (`v-kubernet-chess-*`), except the current one.
+
 ### 9. Clean up
 
 Stop the VM, then delete `~/homelab-restore-test` (the VM disk, the bucket copy, the throwaway key,

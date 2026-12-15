@@ -12,7 +12,7 @@ Future work for the `gentoo` cluster. Add an entry when a project comes up, then
 | Tailscale and Cloudflare infrastructure as code (IaC) | Done 2026-12-11. | Follow-ups (spec): lock the Tailscale policy editor (aclsExternallyManagedOn), tighten the allow-all policy, put the operator-oauth Secret in Vault, scheduled drift plan. |
 | Vault configuration as code | Done 2026-12-15, with one-hour tokens and a daily snapshot to R2 ([spec](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)). | Test a restore from a daily snapshot. |
 | Single sign-on for admin dashboards | Done 2026-12-15 ([spec](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)). | Decide whether Gitea and Zot also need a group restriction. |
-| Secret rotation with Vault | Next. | Give applications short-lived or rotated database credentials. |
+| Secret rotation with Vault | Database credentials done 2026-12-15 ([spec](superpowers/specs/2026-12-15-vault-database-credentials-design.md)). | Check the first scheduled rotation on 2026-12-21, then decide on Redis and pgAdmin. |
 
 ## Post-quantum cryptography migration
 
@@ -50,6 +50,6 @@ Bring the homelab's external network configuration into version control with Ter
 
 ## Vault and single sign-on
 
-Vault's configuration is in Terraform, and Authentik is the one login for the admin dashboards. Secret rotation, starting with database credentials, is the last part.
+Vault's configuration is in Terraform, and Authentik is the one login for the admin dashboards. Vault also rotates the application database passwords and gives chess temporary users.
 
-[Design and project log](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)
+[Design and project log](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md), [database credentials](superpowers/specs/2026-12-15-vault-database-credentials-design.md)

@@ -91,13 +91,32 @@ Vault Secrets Operator CRDs (`VaultConnection`, `VaultAuth`, `VaultStaticSecret`
 `path`/`mount`, then let the operator sync the K8s `Secret` into `spec.destination.name`, don't
 hand-write Secret manifests with real values in this repo.
 
-Every `VaultStaticSecret` sets `destination.transformation.excludeRaw: true`, and 27 of them
+Every `VaultStaticSecret` sets `destination.transformation.excludeRaw: true`, and most of them
 carry `rolloutRestartTargets` naming the workloads that consume them (the ones without are
 listed in commit `f2cd06d`). VSO rollout-restarts those targets when the synced data changes
 **and whenever the VSS spec itself changes**: pushing the targets on 2026-12-12 restarted all 21
 workloads at once. So editing any field of a VSS that has targets restarts its consumers.
 Batch such edits, and check the targets roll cleanly; gitea needed `strategy: Recreate`
 (LevelDB queue lock on its RWO volume) before it could roll at all.
+
+### Database credentials
+
+Vault manages the Postgres passwords of the applications (since 2026-12-15). Design and tests:
+`docs/superpowers/specs/2026-12-15-vault-database-credentials-design.md`.
+
+- `gitea`, `authentik`, `spyal` and `pclub` get a new password every Monday at 02:00 UTC, and their applications
+  restart. Chess gets temporary users (`v-kubernet-chess-*`), replaced within 7 days. `pgadmin` is a superuser and
+  still has a fixed password in KV.
+- Files: `external/vault/database.tf`, `external/vault/postgres-vault-role.sql` (run by hand as `postgres`),
+  `apps/secrets/vault-sync/database-credentials.yaml`.
+- Never add a `passwordSecret` for these roles in `apps/postgres/cluster.yaml`: CNPG would overwrite Vault's password.
+- VSO doesn't notice a manual `rotate-role`, a revoked lease or a changed schedule until its next planned sync, which
+  can be days away, and the application loses its database meanwhile. Force it:
+  `kubectl -n <ns> annotate vaultdynamicsecret <ns>-db vso.secrets.hashicorp.com/force-sync=$(date +%s) --overwrite`.
+- Revoking VSO's Vault token for chess also deletes chess's database user. Force a sync after that too.
+- After restoring Postgres or Vault to an older point, the passwords differ; see the restore runbook.
+- For a new application: extend the grants in the SQL file and run it, add the role to `database_static_roles` and
+  a `database/static-creds/<name>` rule to its policy, apply, then add its `VaultDynamicSecret`.
 
 ## TLS / internal CA
 
@@ -188,8 +207,8 @@ restart together. Don't give it a Longhorn `storage` block again.
 
 Vault and VSO are scraped through their charts' ServiceMonitors (Vault's `/v1/sys/metrics` with
 unauthenticated metrics on the listener, VSO's kube-rbac-proxy on 8443).
-`apps/monitoring/config/prometheus-rule-vault.yaml` raises four critical alerts: no active Vault
-for 5m, any audit write failure, VSO unscrapeable for 10m, VSO reconcile errors for 30m. Keep
+`apps/monitoring/config/prometheus-rule-vault.yaml` raises five critical alerts: no active Vault
+for 5m, any audit write failure, a failed database password rotation, VSO unscrapeable for 10m, VSO reconcile errors for 30m. Keep
 Vault's `prometheus_retention_time` well above the scrape interval (it is 24h): Vault drops any
 metric not updated within it, and at 30s the audit failure counters were never scraped. Don't
 alert on a VaultStaticSecret's `SecretSynced` condition: it stays `False` after an outage even
