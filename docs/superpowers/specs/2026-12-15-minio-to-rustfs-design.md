@@ -196,3 +196,18 @@ MinIO images stay in R2 until the last backup containing its volume has expired,
   `imagePullPolicy: Never`.
 - Importing a file only creates the tag name. Images that are pinned by digest need an extra
   `ctr images tag`, which is now in the runbook.
+
+### 2026-12-15: Barman works with R2
+
+Tested in the VM with Barman 3.19.1, a 338 MB compressed backup and our current settings.
+
+| Check | Result |
+| --- | --- |
+| Backup | Completed in 16 parts, all but the last 21,495,808 bytes |
+| Restore | 4,100,000 rows with the same checksum as the source, 100,000 of them only in WAL. 2 min 20 s |
+| Deletion | The older backup and 210 unneeded WAL files were removed, the newest backup kept |
+
+- The part-size problem described in phase 2 doesn't affect gzip: all parts come out equal, so no
+  `--min-chunk-size` is needed. Barman's code suggests `snappy` and `lz4` would give uneven parts. That
+  wasn't tested, so test a large backup before switching `data.compression` to either.
+- No checksum setting and no newer plugin were needed.

@@ -25,7 +25,10 @@
 
 ## Findings that refine the spec
 
-- **The R2 problem would hit us now.** Barman starts a new upload part after about 21 MB, and our compressed base backup is 56 MB. `--min-chunk-size=1GB` puts it in one part. If a backup ever outgrows 1 GB, `PostgresBaseBackupStale` fires.
+- **The R2 part-size problem doesn't affect gzip.** This plan first assumed it did and included
+  `--min-chunk-size=1GB`. Task 3's control backup succeeded in 16 equal parts: with gzip, Python's tar
+  writer passes Barman exact 64 KiB blocks. Only `snappy` and `lz4` give uneven parts. The flag was
+  dropped, and Task 3 step 5 was skipped.
 - **WAL files are not affected.** They are 16 MB at most and are uploaded in equal parts.
 - **The archiving alert uses the number of WAL files waiting, on the primary only.** It catches an archive that hangs as well as one that fails, and ignores the standbys.
 - **One alert is added to the spec's two:** no base backup for three days. Backups run every two days.
@@ -760,8 +763,6 @@ spec:
       compression: gzip
     data:
       compression: gzip
-      additionalCommandArgs:
-        - --min-chunk-size=1GB
 ```
 
 Add `  - objectstore-r2.yaml` to `apps/postgres/kustomization.yaml`.
