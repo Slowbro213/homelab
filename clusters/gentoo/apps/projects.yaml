@@ -139,6 +139,8 @@ spec:
     - group: barmancloud.cnpg.io
       kind: ObjectStore
     - group: batch
+      kind: CronJob
+    - group: batch
       kind: Job
     - group: cert-manager.io
       kind: Certificate

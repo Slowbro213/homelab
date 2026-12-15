@@ -1,0 +1,121 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vault-snapshot
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: vault-snapshot
+spec:
+  schedule: "0 3 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 5
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: vault-snapshot
+        spec:
+          restartPolicy: Never
+          serviceAccountName: vault-snapshot
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: snapshot
+              image: hashicorp/vault:1.21.2@sha256:eb0ba6836e8d4699b7a1e8ca70d8433f7b87dcd067e6d82dff237d3ed2600ea0
+              command:
+                - /bin/sh
+                - -euc
+                - |
+                  umask 077
+                  VAULT_TOKEN=$(vault write -field=token auth/kubernetes/login role=vault-snapshot jwt=@/var/run/secrets/vault/token)
+                  export VAULT_TOKEN
+                  vault operator raft snapshot save /work/vault.snap
+                  gzip -t /work/vault.snap
+                  {
+                    echo '[r2]'
+                    echo 'type = s3'
+                    echo 'provider = Cloudflare'
+                    echo 'endpoint = https://78672f558d5cdf011519e9dc5f777314.r2.cloudflarestorage.com'
+                    echo 'no_check_bucket = true'
+                    echo "access_key_id = $(vault kv get -mount=secret -field=access_key_id vault-snapshot/r2)"
+                    echo "secret_access_key = $(vault kv get -mount=secret -field=secret_access_key vault-snapshot/r2)"
+                  } > /work/rclone.conf
+                  vault token revoke -self
+              env:
+                - name: HOME
+                  value: /work
+                - name: VAULT_ADDR
+                  value: https://vault-active.vault.svc:8200
+                - name: VAULT_CACERT
+                  value: /etc/vault-ca/ca.crt
+              securityContext: &securityContext
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: token
+                  mountPath: /var/run/secrets/vault
+                  readOnly: true
+                - name: ca
+                  mountPath: /etc/vault-ca
+                  readOnly: true
+          containers:
+            - name: upload
+              image: rclone/rclone:1.71.2@sha256:3103526c506266a9ecdf064efe99bf3677d92ef6407af124d8c56b4f49cbaa51
+              command:
+                - /bin/sh
+                - -euc
+                - |
+                  name=vault-$(date -u +%Y%m%d-%H%M%S).snap
+                  rclone --config /work/rclone.conf copyto /work/vault.snap "r2:homelab-vault/$name"
+                  rclone --config /work/rclone.conf lsl "r2:homelab-vault/$name"
+              securityContext: *securityContext
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 64Mi
+                limits:
+                  memory: 256Mi
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+          volumes:
+            - name: work
+              emptyDir:
+                medium: Memory
+                sizeLimit: 64Mi
+            - name: token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      path: token
+                      expirationSeconds: 600
+            - name: ca
+              secret:
+                secretName: vault-internal-tls
+                items:
+                  - key: ca.crt
+                    path: ca.crt
