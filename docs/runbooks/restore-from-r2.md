@@ -26,11 +26,12 @@ week between backups.
 
 - **MinIO's images are no longer published.** `quay.io/minio/minio:RELEASE.2024-12-18T13-15-44Z` and
   `quay.io/minio/mc:RELEASE.2024-11-21T17-21-54Z` return 401 on quay.io and Docker Hub. On a new
-  machine MinIO stays in `ImagePullBackOff`, and with it Zot and Postgres's archive. The only copies
-  are in the nodes' containerd cache and in `~/homelab-images/` on the workstation (exported
-  2026-12-15, digests `sha256:1dce27c4…` and `sha256:993e8c45…`). Import them with
-  `k3s ctr -n k8s.io images import <file>` before restoring the `minio` namespace. A durable fix
-  is still open.
+  machine MinIO stays in `ImagePullBackOff`, and with it Zot and Postgres's archive. Copies are in
+  the R2 bucket `homelab-images` and in `~/homelab-images/` on the workstation, next to the RustFS
+  images and a `SHA256SUMS`. Download them from the Cloudflare dashboard or with
+  `wrangler r2 object get homelab-images/<file> --file <file> --remote`, and import them with
+  `k3s ctr -n k8s.io images import <file>` before restoring the `minio` namespace. An image that a
+  manifest pins by digest also needs `k3s ctr -n k8s.io images tag <name>:<tag> <name>@<digest>`.
 - **Zot does not start without Authentik.** It panics at boot when OIDC discovery to
   `sso.gentoo.lan` fails. Until Authentik is back, drop `http.auth.openid` from the `zot-config`
   ConfigMap; htpasswd logins keep working.

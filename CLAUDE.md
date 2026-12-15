@@ -422,7 +422,7 @@ at rest (owner's choice), so read access to the buckets is access to every secre
   Postgres, Gitea's repositories and Zot came back intact. Steps and gotchas:
   `docs/runbooks/restore-from-r2.md`. Design and log: `docs/superpowers/specs/2026-12-14-r2-backups-design.md`.
 - **MinIO's images (`quay.io/minio/minio`, `quay.io/minio/mc`) can no longer be pulled from anywhere.**
-  The copies are the nodes' containerd caches and `~/homelab-images/` on the workstation. Never
+  Copies are in the R2 bucket `homelab-images` and in `~/homelab-images/` on the workstation. Never
   prune the nodes' images or bump MinIO's tag without keeping a copy. Zot and the Postgres archive
   live in MinIO.
 - Zot panics at startup when Authentik's OIDC discovery fails, so in a rebuild Authentik comes first.

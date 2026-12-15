@@ -188,3 +188,11 @@ MinIO images stay in R2 until the last backup containing its volume has expired,
 - Barman starts a new upload part after about 21 MB and our compressed base backup is 56 MB, so the
   R2 part-size problem would affect us today. The plan tests `--min-chunk-size=1GB`.
 - Added a third Postgres alert: no base backup for three days.
+
+### 2026-12-15: phase 1 done
+
+- The two MinIO images, RustFS 1.0.7, `rc` v0.1.38 and the pinned busybox are in `homelab-images`.
+- Gate passed: the files downloaded from R2 match `SHA256SUMS`, and all five images run in the VM with
+  `imagePullPolicy: Never`.
+- Importing a file only creates the tag name. Images that are pinned by digest need an extra
+  `ctr images tag`, which is now in the runbook.
