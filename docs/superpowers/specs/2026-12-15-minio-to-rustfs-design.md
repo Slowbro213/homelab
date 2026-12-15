@@ -1,0 +1,183 @@
+# Replace MinIO with RustFS
+
+Date: 2026-12-15 · Status: design, awaiting review
+
+This file is the design and the running record of the project. Each phase appends to the
+[Project log](#project-log).
+
+## Problem
+
+MinIO is abandoned upstream: the repository is archived, and the images we run can no longer be
+pulled from quay.io or Docker Hub. It will get no security fixes. The only copies of its images are
+the nodes' caches and `~/homelab-images/` on the workstation.
+
+It also holds the only Postgres archive. The archive reaches R2 once a week, inside MinIO's volume,
+so losing both nodes can lose a week of database changes.
+
+## Goal
+
+- Postgres archives straight to R2, and a restore from there has been tested.
+- RustFS serves Zot and Loki, with encryption keys held in Vault.
+- MinIO is gone from the cluster and the repo.
+- Every image needed to rebuild object storage has a copy we control.
+
+Out of scope:
+
+- **The future HDD.** RustFS keeps metadata on the same drive as the data, so it can't split them
+  the way Garage can. A second store or lifecycle tiering can be added later without redoing this.
+- **More than one RustFS instance.** Its multi-node mode needs at least four nodes.
+- **TLS between RustFS and its clients.** Traffic to MinIO is plain HTTP inside the cluster today,
+  and stays that way. Traffic from RustFS to Vault uses TLS.
+- **Pushing RustFS's own metrics.** It only exports them over OTLP, which our Prometheus has turned off.
+
+## Decisions
+
+| Decision | Choice | Reason |
+| --- | --- | --- |
+| Store | RustFS 1.0.7, chart 1.0.7 | Owner's choice, 2026-12-15. Maintained, Apache 2.0, server-side encryption with Vault. |
+| Postgres archive | R2 directly | Cuts the loss in a full disaster from a week to about 5 minutes (`archive_timeout`). A database restore no longer needs an object store in the cluster. |
+| Copies of the data | One instance, 2 Longhorn replicas (`longhorn-replicated`) | Same pattern as Vault. MinIO's volume has one replica. |
+| Placement | Pinned to cachyos | The only control-plane node is there. If cachyos is down, nothing could be rescheduled to tux anyway. If tux is down, reads and writes continue. |
+| Encryption | SSE-S3 on both buckets, keys in Vault Transit | The key never leaves Vault. MinIO's key is a fixed value in a Kubernetes Secret. |
+| Login to Vault | Kubernetes auth with the pod's ServiceAccount | No stored credential. The public docs only show a static token, but the 1.0.7 source supports this. |
+| Users | One per bucket, limited to that bucket | As with MinIO today. |
+| Data migration | Copy through the S3 API | RustFS can't read objects that MinIO encrypted from disk. |
+
+## What gets worse
+
+- **The registry and logs will depend on Vault.** RustFS stops at startup if its key service can't
+  start, and encrypted writes fail while Vault is down. MinIO needs no Vault once its Secret exists.
+  The case that matters is a power cut with the internet still down: Vault can't unseal, so RustFS
+  and Zot stay down too. Pods whose images are cached on the node still start.
+- **Postgres archiving will depend on the internet.** During an outage, WAL waits on the database
+  volumes. At the current rate (about 270 segments of 16 MB a day) the 19 GB free lasts about four
+  days.
+- **Losing Vault's data loses the RustFS data.** Both buckets are replaceable: images can be rebuilt,
+  and Loki keeps seven days.
+
+If the first point is unacceptable, RustFS can use a fixed key from a Secret, as MinIO does. Objects
+written that way have to be rewritten to move to Vault later.
+
+## Target
+
+```
+Postgres ──WAL, base backups──▶ R2: homelab-postgres
+Zot ─────▶ RustFS ──▶ 20 Gi volume, replicas on cachyos and tux ──weekly──▶ R2 (Velero)
+Loki ────▶   │
+             └──▶ Vault Transit (keys)
+```
+
+| Part | Setting |
+| --- | --- |
+| Namespace | `rustfs`, restricted Pod Security, internal CA label, default-deny network policies |
+| Workload | The chart in standalone mode, log directory empty so logs go to stdout and Loki |
+| Volume | 20 Gi. Zot and Loki use 4.7 GB today. |
+| Memory | 2 Gi limit, as MinIO has. MinIO uses 905 MiB today. |
+| Images | `rustfs/rustfs`, `rustfs/rc` and the chart's `busybox`, all pinned by digest |
+| Buckets, users, policies | An idempotent Argo CD hook Job running `rc` |
+| Console | Tailscale Ingress, login through Authentik. The root credential in Vault is the break-glass login. |
+| Alert | Critical when RustFS has no ready pod for 10 minutes, from kube-state-metrics |
+
+Allowed traffic: Zot and Loki to port 9000, Tailscale to the console, and RustFS to DNS, Vault and
+Authentik. Vault's policy gains an ingress rule for RustFS.
+
+The Vault side (Transit engine, key, policy, role) is created by hand through the API and recorded in
+the log. The Vault configuration-as-code project then imports it.
+
+## Phases
+
+Each phase ends in a working cluster. The next one starts only when its gate passes.
+
+### 1. Save the images
+
+Add the bucket `homelab-images` in `external/cloudflare/r2.tf` with no expiry. `homelab-k3s` is not
+suitable because it deletes objects after 90 days. Upload the two MinIO image files with their
+checksums, and the three RustFS images.
+
+**Gate:** the files downloaded from R2 match `SHA256SUMS`, and one imports into containerd.
+
+### 2. Move the Postgres archive to R2
+
+**Monitoring first.** Prometheus collects no Postgres metrics today: CloudNativePG's PodMonitor has no
+`release: monitoring` label, which our Prometheus requires. Archiving had failed 401 times by
+2026-11-26, and nothing alerted. Replace it with a PodMonitor in this repo, and add critical alerts
+for archiving that has failed for 30 minutes and for missing Postgres metrics.
+
+**Then prove that R2 works.** R2 requires every part of a multipart upload except the last to be the
+same size. Barman's parts vary when it compresses a base backup, and the fix
+([barman#1161](https://github.com/EnterpriseDB/barman/pull/1161)) is not merged. There is also an open
+report of [failed restores from R2](https://github.com/cloudnative-pg/plugin-barman-cloud/issues/411).
+The first thing to try is a `--min-chunk-size` larger than the whole compressed backup, so each upload
+has a single part. Check three things from a test cluster in the VM: backup, restore, and deletion of
+expired backups, which others report failing on S3-compatible stores.
+
+**Then switch.** Add the bucket `homelab-postgres`, a token limited to it (stored in Vault), and
+egress to Cloudflare's ranges on 443. Create a second `ObjectStore` and point the cluster at it, so
+rolling back is a one-line revert. Take a base backup immediately: the new archive can't restore
+anything without one.
+
+**Gate:** a restore from R2 in the VM has the same row counts as live, WAL arrives within 10 minutes,
+and a deliberately broken archive raises the alert.
+
+**If R2 can't pass:** the archive moves to RustFS with the other buckets, and the weekly loss window
+stays.
+
+### 3. Trial RustFS in the VM
+
+Use the isolated VM from the restore test with Vault, MinIO and Zot restored from backup, so the copy
+is rehearsed on real data. Add throwaway Loki and Authentik instances.
+
+| Test | Pass |
+| --- | --- |
+| Memory | At most 1 GiB after a 24-hour run with Loki writing. No OOM kill at the 2 Gi limit while copying all the data and pulling images. |
+| Zot | Push, pull by digest, delete, and garbage collection work. Every image in the copied bucket can be pulled. |
+| Loki | Old and new logs can be queried. Expired logs are deleted. |
+| Encryption | Objects report SSE-S3, Vault's audit log shows the Transit calls, and the raw volume has no readable object content. |
+| Vault stops for 10 minutes | RustFS recovers without a restart, and nothing already written is lost. Record whether reads work meanwhile. |
+| RustFS starts while Vault is down | It comes up by itself once Vault is back. |
+| Crash | After killing the pod during writes, every acknowledged object reads back intact. |
+| Users | Each user is refused on the other bucket. |
+| Console | Authentik login works, and the root login still works with Authentik stopped. |
+
+**Gate:** every row passes. The console row alone doesn't block: without it, the console ships with
+the root login only.
+
+**If it fails:** stop and revise this spec around a single Garage instance. Garage has no
+Vault-managed encryption, so that decision would have to be made again.
+
+### 4. Move Zot and Loki
+
+1. Deploy RustFS next to MinIO, with empty buckets.
+2. Pause image builds. Copy `zot`, compare object counts and sizes, then switch Zot.
+3. Pull every image that runs in the cluster through RustFS, then resume builds.
+4. Copy `loki`, switch Loki, then copy once more without deleting anything. The second pass picks up
+   what Loki wrote to MinIO during the first.
+
+Memory is enough for both stores: cachyos has 4.6 GB available.
+
+**Gate:** seven days with no RustFS restarts or storage errors in Zot or Loki, and a test restore of
+Vault, RustFS and Zot from a weekly backup.
+
+**Rollback:** point Zot or Loki back at MinIO, which is untouched. Images pushed since the switch
+have to be copied back.
+
+### 5. Remove MinIO
+
+Wait until 30 days after phase 2, so the R2 archive covers the whole recovery window. Then:
+
+1. Add the Argo CD finalizer to the MinIO Applications and wait for it on the live objects.
+2. Delete the Applications in a later commit, then `apps/minio`, its Tailscale Ingress, Vault sync
+   entries and network policies, and the Kyverno exceptions in both policy layers.
+3. Remove the `AppProject` permissions only after the Applications are gone.
+4. Delete MinIO's volume and its Vault paths, after the owner confirms.
+
+The restore runbook and `CLAUDE.md` change in the phase that makes them wrong, not at the end. The
+MinIO images stay in R2 until the last backup containing its volume has expired, 29 days later.
+
+## Project log
+
+### 2026-12-15: design
+
+- Checked before writing: MinIO's consumers, the RustFS 1.0.7 source and chart, RustFS's 44 security
+  advisories (the newest, published 2026-12-08, is fixed in 1.0.2), and the upstream Barman reports.
+- Found that Postgres metrics were never collected. The fix is part of phase 2.
