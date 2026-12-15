@@ -1,0 +1,43 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: postgres
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: postgres
+      rules:
+        - alert: PostgresWALArchivingStalled
+          expr: |
+            max by (namespace, pod) (cnpg_collector_pg_wal_archive_status{value="ready"}) > 0
+            and on (namespace, pod)
+            cnpg_pg_replication_in_recovery == 0
+          for: 30m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Postgres has not been able to archive its WAL for 30 minutes"
+            description: "Changes since then exist only on the database volumes, which fill up if this lasts for days. Read the `plugin-barman-cloud` container's log on {{ $labels.pod }}, and check the internet connection."
+        - alert: PostgresBaseBackupStale
+          expr: |
+            time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp) > 259200
+            or
+            absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp)
+          for: 1h
+          labels:
+            severity: critical
+            namespace: databases
+          annotations:
+            summary: "No successful Postgres base backup in the last 3 days"
+            description: "Run `kubectl -n databases get backups.postgresql.cnpg.io` and read the newest one's error. If R2 rejects the upload parts, the compressed backup has outgrown `--min-chunk-size` in `apps/postgres/objectstore-r2.yaml`."
+        - alert: PostgresMetricsMissing
+          expr: absent(cnpg_pg_replication_in_recovery{namespace="databases"} == 0)
+          for: 15m
+          labels:
+            severity: critical
+            namespace: databases
+          annotations:
+            summary: "No Postgres primary is reporting metrics"
+            description: "Either the cluster has no primary or Prometheus cannot scrape it. The other Postgres alerts cannot fire while this lasts."

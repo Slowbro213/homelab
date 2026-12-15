@@ -8,3 +8,4 @@ resources:
   - database-chess.yaml
   - scheduled-backup.yaml
   - objectstore.yaml
+  - podmonitor.yaml

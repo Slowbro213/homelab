@@ -118,6 +118,6 @@ spec:
       parameters:
         barmanObjectName: postgres-ha-store
   monitoring:
-    enablePodMonitor: true
+    enablePodMonitor: false
   affinity:
     topologyKey: kubernetes.io/hostname
