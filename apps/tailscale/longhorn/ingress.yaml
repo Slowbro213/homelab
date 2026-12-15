@@ -2,12 +2,14 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: longhorn-tailscale
-  namespace: longhorn-system
+  namespace: authentik
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   ingressClassName: tailscale
   defaultBackend:
     service:
-      name: longhorn-frontend
+      name: authentik-server
       port:
         number: 80
   tls:
