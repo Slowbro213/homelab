@@ -1,6 +1,7 @@
 # Replace MinIO with RustFS
 
-Date: 2026-12-15 · Status: approved, [phases 1 and 2 done](../plans/2026-12-15-images-and-postgres-archive-to-r2.md)
+Date: 2026-12-15 · Status: approved, [phases 1 and 2 done](../plans/2026-12-15-images-and-postgres-archive-to-r2.md),
+[phase 3 planned](../plans/2026-12-15-rustfs-trial-in-vm.md)
 
 This file is the design and the running record of the project. Each phase appends to the
 [Project log](#project-log).
@@ -229,3 +230,20 @@ Postgres has archived to `homelab-postgres` since 11:21 UTC.
 - Rolling back to MinIO needs the same: checkpoint every instance, then take a base backup.
 - The old archive in MinIO is untouched. R2 holds a full 30-day window from 2027-01-14, the earliest
   date MinIO may be removed.
+
+### 2026-12-15: phase 3 planned
+
+The plan is [RustFS Trial in the VM](../plans/2026-12-15-rustfs-trial-in-vm.md). Before writing it, RustFS
+ran on the workstation against a development Vault:
+
+| Check | Result |
+| --- | --- |
+| Killed during writes | 707 of 707 acknowledged objects intact |
+| Encryption at rest | A marker was readable on disk in the unencrypted bucket only. Object names stay visible in both |
+| Users | Each was refused on the other bucket |
+| Vault frozen | Writes failed, and a read of an encrypted object hung for more than 40 seconds |
+
+- **Reads may need Vault.** If the trial confirms it, a Vault outage also stops image pulls from Zot.
+- MinIO's chart suspends versioning instead of leaving it off, so the live `loki` bucket carries about
+  115,000 delete markers. RustFS buckets stay unversioned.
+- Not tested yet: Vault's Kubernetes login, the Authentik login, Zot and Loki on RustFS, and memory over time.
