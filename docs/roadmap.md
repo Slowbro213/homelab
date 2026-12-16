@@ -13,6 +13,8 @@ Future work for the `gentoo` cluster. Add an entry when a project comes up, then
 | Vault configuration as code | Done 2026-12-15, with one-hour tokens and a daily snapshot to R2 ([spec](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)). | Test a restore from a daily snapshot. |
 | Single sign-on for admin dashboards | Done 2026-12-15 ([spec](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)). | Decide whether Gitea and Zot also need a group restriction. |
 | Secret rotation with Vault | Database credentials done 2026-12-15 ([spec](superpowers/specs/2026-12-15-vault-database-credentials-design.md)). | Check the first scheduled rotation on 2026-12-21, then decide on Redis and pgAdmin. |
+| Private file sharing with Hoodik | Paused 2026-12-16 as a possible future project. Design outlined, not approved. | Approve or change the outline below, then write the spec. |
+| Jellyfin media server | Paused 2026-12-16 as a possible future project. | Get a USB drive for the media, then test GPU transcoding on cachyos. |
 
 ## Post-quantum cryptography migration
 
@@ -53,3 +55,26 @@ Bring the homelab's external network configuration into version control with Ter
 Vault's configuration is in Terraform, and Authentik is the one login for the admin dashboards. Vault also rotates the application database passwords and gives chess temporary users.
 
 [Design and project log](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md), [database credentials](superpowers/specs/2026-12-15-vault-database-credentials-design.md)
+
+## Private file sharing with Hoodik
+
+Goal: reach personal files from every device, and send expiring links to people without an account. [Hoodik](https://github.com/hudikhq/hoodik) is written in Rust, encrypts files end to end and has phone apps. It doesn't support Authentik.
+
+Outline, based on v2.6.2:
+
+- The full app is reachable only over Tailscale. Login is a password plus TOTP. The first account becomes admin, then sign-ups are turned off.
+- `files.thanaspapa.com` goes through the tunnel to an allowlist proxy, like `apps/gitea/public-readonly-proxy.yaml`. It permits the link page, its static files, `GET /api/links/{id}/metadata`, `HEAD` and `POST /api/links/{id}`, and nothing else.
+- One pod on cachyos with a 50 Gi `longhorn-replicated` volume. SQLite stays on the same volume so files and database are restored together. `JWT_SECRET` comes from Vault.
+- Links use the hostname the app is opened on, so the public hostname has to be swapped in before sending one.
+- Volume backups are weekly, so it shouldn't hold the only copy of a file.
+
+To check before building: the image running as a non-root user, the proxy allowlist against a real link, and a stable image tag. The license is CC BY-NC 4.0.
+
+Rejected on 2026-12-16: FileBrowser Quantum (at least 50 security advisories since August 2026, many about share links) and public links from OxiCloud (its visitors need the main API). OxiCloud supports Authentik and remains the alternative if single sign-on matters more than encryption and phone apps.
+
+## Jellyfin media server
+
+- Each node has under 200 GB free, shared with everything else, so the media needs its own drive. Leave it out of the Velero backups.
+- LAN and Tailscale only. Jellyfin published 15 security advisories in 2026, two of them critical, and video shouldn't go through the Cloudflare tunnel.
+- Direct play needs little CPU. Transcoding would use cachyos's Radeon GPU, which is untested and needs a device plugin, because the restricted Pod Security level forbids `hostPath`.
+- For Authentik, use the official LDAP plugin. The popular SSO plugin is archived.
