@@ -17,3 +17,17 @@ data:
             annotations:
               summary: "iwlwifi firmware crash detected on {{ $labels.node }}"
               description: "The iwlwifi WiFi driver crashed on {{ $labels.node }}. Since this node is WiFi-only, expect it to go unreachable (k3s, Vault raft, Longhorn iSCSI) until physically rebooted."
+  postgres-logins.yaml: |
+    groups:
+      - name: postgres-logins
+        rules:
+          - alert: PostgresLoginFailures
+            expr: |
+              sum by (user_name) (count_over_time({namespace="databases", container="postgres"} |= "password authentication failed" | json user_name="record.user_name" [5m])) > 0
+            for: 10m
+            labels:
+              severity: critical
+              namespace: databases
+            annotations:
+              summary: "Postgres keeps rejecting the password of {{ $labels.user_name }}"
+              description: "Logins have failed for 10m, longer than a password rotation takes. Compare the user and password in the application's Secret with Postgres. For credentials from Vault, force a sync of its VaultDynamicSecret."
