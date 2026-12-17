@@ -41,7 +41,13 @@ spec:
                 - -euc
                 - |
                   umask 077
-                  VAULT_TOKEN=$(vault write -field=token auth/kubernetes/login role=vault-snapshot jwt=@/var/run/secrets/vault/token)
+                  VAULT_TOKEN=
+                  for attempt in $(seq 30); do
+                    VAULT_TOKEN=$(vault write -field=token auth/kubernetes/login role=vault-snapshot jwt=@/var/run/secrets/vault/token) && break
+                    echo "Vault login attempt $attempt failed"
+                    sleep 2
+                  done
+                  [ -n "$VAULT_TOKEN" ]
                   export VAULT_TOKEN
                   vault operator raft snapshot save /work/vault.snap
                   gzip -t /work/vault.snap
