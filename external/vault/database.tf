@@ -27,7 +27,7 @@ resource "vault_database_secret_backend_role" "chess" {
   backend     = vault_mount.database.path
   name        = "chess"
   db_name     = vault_database_secret_backend_connection.postgres_ha.name
-  default_ttl = 86400
+  default_ttl = 604800
   max_ttl     = 604800
 
   creation_statements = [
