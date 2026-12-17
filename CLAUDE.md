@@ -80,6 +80,9 @@ Preserve/set these deliberately when introducing ordering dependencies.
   ingress controllers, cross-namespace app traffic). When adding a new workload or a new
   cross-service dependency, add/extend the matching `network-policies/<namespace>.yaml` and
   wire it into `security-baseline/kustomization.yaml` — nothing gets network access by default.
+  A new pod can be refused for about its first second, until the rules include its IP. A Job whose first
+  action is a connection has to retry it, as `apps/vault-snapshot/cronjob.yaml` does; `backoffLimit` doesn't
+  help, because every retry is a new pod with a new IP.
 
 ## Secrets (Vault, never plaintext)
 
@@ -114,6 +117,10 @@ Vault manages the Postgres passwords of the applications (since 2026-12-15). Des
   can be days away, and the application loses its database meanwhile. Force it:
   `kubectl -n <ns> annotate vaultdynamicsecret <ns>-db vso.secrets.hashicorp.com/force-sync=$(date +%s) --overwrite`.
 - Revoking VSO's Vault token for chess also deletes chess's database user. Force a sync after that too.
+- When VSO has to log in to Vault again, it can request two chess users, write the second to the Secret and renew only
+  the first, while the resource looks healthy. This is why the role's `default_ttl` equals its `max_ttl` (7 days): the
+  second user outlives VSO's next replacement. Don't shorten it. With 24 h, chess lost its database on 2026-12-16.
+  To check, compare the user in the Secret `chess/chess-db` with the `v-*` roles in Postgres.
 - After restoring Postgres or Vault to an older point, the passwords differ; see the restore runbook.
 - For a new application: extend the grants in the SQL file and run it, add the role to `database_static_roles` and
   a `database/static-creds/<name>` rule to its policy, apply, then add its `VaultDynamicSecret`.
@@ -217,6 +224,9 @@ once syncing has recovered. Use `Healthy`/`Ready`.
 Postgres is scraped through `apps/postgres/podmonitor.yaml`, because the PodMonitor CNPG creates lacks the
 `release: monitoring` label. `prometheus-rule-postgres.yaml` raises three critical alerts: WAL waiting to
 be archived for 30 minutes, no base backup for 3 days, and missing Postgres metrics.
+
+Loki's ruler evaluates alerts on logs, from `apps/logging/config/loki-ruler-rules.yaml`: `WifiFirmwareCrash` and
+`PostgresLoginFailures` (a user's password rejected for 10 minutes, longer than a rotation takes).
 
 ## CI/CD for application repos
 
@@ -443,6 +453,8 @@ at rest (owner's choice), so read access to the buckets is access to every secre
 - A Velero backup that fails while uploading its metadata leaves its Longhorn backups behind. Remove
   them by deleting the matching `backups.longhorn.io` and `backupvolumes.longhorn.io` objects.
 - Keep the Velero AWS plugin at 1.14.3 or later. 1.14.2 sends an empty tagging header that R2 rejects.
+- The scheduled Vault snapshots of 2026-12-16 and 12-17 failed. The oldest one that contains the database engine is
+  `vault-20261217-082321.snap`; `vault-20261215-163413.snap` is from before it.
 - The R2 credentials come from sops-nix (`nixos/modules/k3s-manifest-secrets.nix`), not Vault, because
   Vault can't start until its own volume is restored.
 - `apps/monitoring/config/prometheus-rule-backup.yaml` raises critical alerts for a failed backup, no

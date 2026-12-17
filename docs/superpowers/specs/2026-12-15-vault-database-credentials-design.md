@@ -8,7 +8,7 @@ never changed. Now Vault creates or changes the passwords itself.
 | Application | Postgres user | What Vault does |
 | --- | --- | --- |
 | Gitea, Authentik, Spyal, Programming Club | Fixed (`gitea`, `authentik`, `spyal`, `pclub`) | Changes the password every Monday at 02:00 UTC |
-| Chess | A new temporary user each time | Renews it daily, replaces it within 7 days, then deletes it |
+| Chess | A new temporary user each time | Replaces it after about 5 days and deletes the old one within 7 days of its creation |
 | pgAdmin | Fixed (`pgadmin`), a superuser | Nothing, still a fixed password in KV |
 
 The path of a credential:
@@ -34,6 +34,7 @@ Decisions:
 - **The operator keeps its Vault logins across restarts**, encrypted with the Transit key `vso-client-cache`. A
   temporary user is deleted when the login that requested it ends.
 - **Chess's Vault login is periodic**, so it can be renewed without end. A normal one stops after 32 days.
+- **Chess's users live for 7 days without renewal** (since 2026-12-17, 24 hours before). See *Problems found*.
 
 ## Tests
 
@@ -59,6 +60,11 @@ rotation (2026-12-21).
   deleted first. Until then every retry for chess created another unused database user.
 - **The operator only looks again when it expects a rotation.** It doesn't notice a manual rotation, a changed
   schedule or a revoked credential until then. Force a sync after any of these.
+- **The operator can lose track of chess's user** (found 2026-12-17). After its Vault login was revoked in a test, it
+  requested two users within 0.1 s, wrote the second to the Secret and renewed only the first. The second expired after
+  24 hours, and chess had no database from 2026-12-16 17:26 to 12-17 08:17 while everything looked healthy. Now
+  `default_ttl` equals `max_ttl`, so the second user outlives the next replacement, and `PostgresLoginFailures` reports
+  any user rejected for 10 minutes. Details: `docs/2026-12-17-chess-db-login-and-vault-snapshots.md`.
 
 ## Not covered
 
