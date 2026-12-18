@@ -6,7 +6,7 @@ dashboard now signs in through Authentik.
 ## Vault configuration as code
 
 Vault's secrets were already synced from Git-declared objects, but its own configuration (mounts,
-policies, login roles) existed only inside Vault. It is now in `external/vault`, a Terraform stack
+policies, login roles) existed only inside Vault. It is now in `apps/vault`, a Terraform stack
 with its state in R2.
 
 | Part | File |

@@ -252,7 +252,7 @@ Check that the `begin_wal` file named in `backup.info` exists under `wals/`.
 Not tested. If Postgres or Vault comes back from an older point than the other, Vault's passwords no longer match
 those in Postgres. Postgres keeps running, but applications can't log in. With both of them running:
 
-1. On the primary, as `postgres`, run `external/vault/postgres-vault-role.sql`, then set any new password for the
+1. On the primary, as `postgres`, run `apps/vault/postgres-vault-role.sql`, then set any new password for the
    role `vault`.
 2. Write that password to Vault: `database/config/postgres-ha`, field `password`. Then call
    `database/rotate-root/postgres-ha`, so only Vault knows it.

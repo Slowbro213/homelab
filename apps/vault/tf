@@ -3,4 +3,4 @@ set -euo pipefail
 cd "$(dirname "$0")"
 token=$(sed -n 's/^VAULT_ROOT_TOKEN=//p' ../../.env | tr -d "\"'")
 export VAULT_TOKEN="$token"
-exec sops exec-env ../secrets.yaml "terraform $*"
+exec sops exec-env ../../external/secrets.yaml "terraform $*"

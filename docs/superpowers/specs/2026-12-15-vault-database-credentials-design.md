@@ -17,7 +17,7 @@ The path of a credential:
 2. The Vault Secrets Operator reads it through a `VaultDynamicSecret` and writes the Kubernetes Secret.
 3. The operator restarts the application, which connects with the new credential.
 
-Where things are: `external/vault/database.tf` (connection, roles, schedule), `external/vault/postgres-vault-role.sql`
+Where things are: `apps/vault/database.tf` (connection, roles, schedule), `apps/vault/postgres-vault-role.sql`
 (Vault's own Postgres account), `apps/secrets/vault-sync/database-credentials.yaml` (sync to Kubernetes).
 
 Decisions:

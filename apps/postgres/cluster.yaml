@@ -18,7 +18,7 @@ spec:
   managed:
     roles:
       # Owner of the `pclub` database (see database-programmingclub.yaml). Vault
-      # rotates the password (external/vault/database.tf), so no passwordSecret here.
+      # rotates the password (apps/vault/database.tf), so no passwordSecret here.
       # connectionLimit and inherit are defaulted by CNPG; spelling them out keeps ArgoCD
       # from reporting the cluster as permanently OutOfSync against the mutated live object.
       - name: pclub

@@ -37,9 +37,13 @@ that points at them.
   actually applies when the source is manifests-only (not every `apps/<x>` dir has one — e.g.
   `apps/redis/manifests` is consumed directly, without kustomize).
 - `external/` — Terraform for what lives outside the cluster: the `thanaspapa.com` Cloudflare
-  zone, tunnel routes, Access and WAF rules (`external/cloudflare`), the Tailscale policy and
-  DNS preferences (`external/tailscale`), and Vault's configuration (`external/vault`). Outside Argo CD's watched path; see
+  zone, tunnel routes, Access and WAF rules (`external/cloudflare`), and the Tailscale policy and
+  DNS preferences (`external/tailscale`). Outside Argo CD's watched path; see
   [External services](#external-services-external) below.
+- `apps/vault/` — the exception under `apps/`: Terraform for the configuration inside the cluster's Vault (policies,
+  login roles, mounts, database roles), applied by hand. No `Application` points at it; see
+  [Vault configuration](#vault-configuration-appsvault) below. The Vault server itself is deployed from
+  `clusters/gentoo/apps/infra/vault/`.
 
 ## The Argo CD `Application` pattern used throughout
 
@@ -110,7 +114,7 @@ Vault manages the Postgres passwords of the applications (since 2026-12-15). Des
 - `gitea`, `authentik`, `spyal` and `pclub` get a new password every Monday at 02:00 UTC, and their applications
   restart. Chess gets temporary users (`v-kubernet-chess-*`), replaced within 7 days. `pgadmin` is a superuser and
   still has a fixed password in KV.
-- Files: `external/vault/database.tf`, `external/vault/postgres-vault-role.sql` (run by hand as `postgres`),
+- Files: `apps/vault/database.tf`, `apps/vault/postgres-vault-role.sql` (run by hand as `postgres`),
   `apps/secrets/vault-sync/database-credentials.yaml`.
 - Never add a `passwordSecret` for these roles in `apps/postgres/cluster.yaml`: CNPG would overwrite Vault's password.
 - VSO doesn't notice a manual `rotate-role`, a revoked lease or a changed schedule until its next planned sync, which
@@ -505,7 +509,7 @@ Design, tests and problems: `docs/superpowers/specs/2026-12-15-vault-as-code-and
 
 ## External services (`external/`)
 
-Three Terraform root modules manage what lives outside Argo CD's reach. They are applied by hand from
+Two Terraform root modules manage what lives outside the cluster. They are applied by hand from
 the workstation; unlike `clusters/`, committing them deploys nothing.
 
 - `external/cloudflare` — the `thanaspapa.com` zone settings, DNS records, the `gentoo` tunnel's
@@ -515,12 +519,8 @@ the workstation; unlike `clusters/`, committing them deploys nothing.
   `vault-kms-worker`), and nothing for `curepharm.org` (unrelated site in the same account).
 - `external/tailscale` — the tailnet policy (`policy.hujson`) and DNS preferences. Not devices
   (the operator owns its own) and not OAuth clients (their secrets would land in state).
-- `external/vault` — Vault's mounts, policies, Kubernetes login roles (1 h tokens), audit device and the
-  Authentik login. Not secret values. Use its wrapper, which reads the root
-  token from `.env`: `./tf plan -out=tfplan`, then `./tf apply tfplan`. A new `VaultStaticSecret` path
-  needs its policy in `policies/*.hcl` applied first.
 
-State is in the R2 bucket `homelab-tfstate`, one key per stack. Credentials and the two values
+State is in the R2 bucket `homelab-tfstate`, one key per stack (the `apps/vault` stack included). Credentials and the two values
 that must not be public in this repo (the Vault KMS access key ID and the chess Access emails)
 are in `external/secrets.yaml` (sops + age, `ws` key only), and reach Terraform as environment
 variables:
@@ -541,6 +541,18 @@ sops exec-env ../secrets.yaml 'terraform apply tfplan'
   `printf '%s' "$v" | jq -R . | sops set --value-stdin ../secrets.yaml '["KEY"]'`.
 - Design, decisions, and the full project log:
   `docs/superpowers/specs/2026-12-11-external-terraform-design.md`.
+
+## Vault configuration (`apps/vault/`)
+
+A third Terraform root module manages Vault's mounts, policies, Kubernetes login roles (1 h tokens), database roles,
+audit device and Authentik login. Not secret values. Vault runs in the cluster, but this is applied by hand from the
+workstation: committing it deploys nothing. It is kept out of Argo CD because applying it needs near-root access to Vault
+and every plan should be read first.
+
+- Use its wrapper, which reads the root token from `.env` and the state credentials from `external/secrets.yaml`:
+  `cd apps/vault`, `./tf plan -out=tfplan`, then `./tf apply tfplan`.
+- A new `VaultStaticSecret` path needs its policy in `policies/*.hcl` applied first.
+- The rules above about plans, state output and secrets apply here too.
 
 ## Git commit conventions
 

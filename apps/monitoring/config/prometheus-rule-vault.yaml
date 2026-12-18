@@ -41,7 +41,7 @@ spec:
             namespace: vault
           annotations:
             summary: "Vault failed to change a Postgres password"
-            description: "A scheduled or manual rotation failed in the last 30m. Vault keeps retrying and the old password stays valid. Check vault-0's logs and the grants in external/vault/postgres-vault-role.sql."
+            description: "A scheduled or manual rotation failed in the last 30m. Vault keeps retrying and the old password stays valid. Check vault-0's logs and the grants in apps/vault/postgres-vault-role.sql."
     - name: vault-secrets-operator
       rules:
         - alert: VaultSecretsOperatorDown
