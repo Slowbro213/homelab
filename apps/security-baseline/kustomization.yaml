@@ -35,5 +35,6 @@ resources:
   - resource-limits/programmingclub.yaml
   - resource-limits/spyal.yaml
   - resource-limits/chess.yaml
+  - resource-limits/ghosts.yaml
   - resource-limits/whoami.yaml
   - resource-limits/velero.yaml
