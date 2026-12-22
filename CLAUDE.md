@@ -167,7 +167,9 @@ authentik, image-updater, spyal, chess) need a restart.
   routes and their proxied CNAMEs on `thanaspapa.com` are managed by Terraform:
   `external/cloudflare/tunnel.tf` and `dns.tf` both iterate over `local.tunnel_hostnames` in
   `locals.tf`, so publishing a new app = add its label there, `terraform plan`, `terraform apply`
-  (plus its Ingress in the cluster). The chess Access app and policy are in `access.tf`. The
+  (plus its Ingress in the cluster). The chess Access app and policy are in `access.tf`; they
+  guard only `/signin` and `/api/owner/*`, the rest of chess is public and its server checks the
+  Access token itself. To close it again, point the Access app back at the whole hostname. The
   friend's tunnel is still routed in that account's Zero Trust dashboard.
 - Neither the Kubernetes manifests nor the in-cluster Traefik enforce HTTP→HTTPS redirects — no
   Middleware CRD, no HelmChartConfig override of k3s's bundled Traefik. That guarantee instead
