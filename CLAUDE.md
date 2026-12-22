@@ -515,8 +515,9 @@ Two Terraform root modules manage what lives outside the cluster. They are appli
 the workstation; unlike `clusters/`, committing them deploys nothing.
 
 - `external/cloudflare` — the `thanaspapa.com` zone settings, DNS records, the `gentoo` tunnel's
-  ingress routes, the chess Access app and policy, the two `vault-kms` rulesets, and the three R2
-  backup buckets. Not the
+  ingress routes, the chess Access app and policy, the two `vault-kms` rulesets, the website's `www`
+  redirect and page settings, and the three R2 backup buckets. Not the website itself (Workers Builds,
+  in `cv-website`), not the
   tunnel object or its token (Vault), not the `kms` record or the Worker (wrangler, in
   `vault-kms-worker`), and nothing for `curepharm.org` (unrelated site in the same account).
 - `external/tailscale` — the tailnet policy (`policy.hujson`) and DNS preferences. Not devices

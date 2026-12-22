@@ -16,3 +16,12 @@ resource "cloudflare_dns_record" "google_site_verification" {
   content = "\"google-site-verification=YPM0F1XmQ87MegmtATkBOp-PunSQ2R1stx-V9dCgeSE\""
   ttl     = 3600
 }
+
+resource "cloudflare_dns_record" "www" {
+  zone_id = local.zone_id
+  name    = "www.${local.zone_name}"
+  type    = "AAAA"
+  content = "100::"
+  proxied = true
+  ttl     = 1
+}

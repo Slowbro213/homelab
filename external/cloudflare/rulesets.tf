@@ -34,3 +34,46 @@ resource "cloudflare_ruleset" "ratelimit" {
     }
   }]
 }
+
+resource "cloudflare_ruleset" "redirect" {
+  zone_id = local.zone_id
+  name    = "default"
+  kind    = "zone"
+  phase   = "http_request_dynamic_redirect"
+
+  rules = [{
+    ref         = "www_to_apex"
+    description = "website: www goes to the bare domain"
+    action      = "redirect"
+    enabled     = true
+    expression  = "(http.host eq \"www.${local.zone_name}\")"
+    action_parameters = {
+      from_value = {
+        status_code           = 301
+        preserve_query_string = true
+        target_url = {
+          expression = "concat(\"https://${local.zone_name}\", http.request.uri.path)"
+        }
+      }
+    }
+  }]
+}
+
+resource "cloudflare_ruleset" "config" {
+  zone_id = local.zone_id
+  name    = "default"
+  kind    = "zone"
+  phase   = "http_config_settings"
+
+  rules = [{
+    ref         = "website_plain_pages"
+    description = "website: no analytics script or rewritten email links"
+    action      = "set_config"
+    enabled     = true
+    expression  = "(http.host eq \"${local.zone_name}\")"
+    action_parameters = {
+      disable_rum       = true
+      email_obfuscation = false
+    }
+  }]
+}
