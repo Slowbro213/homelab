@@ -17,6 +17,22 @@ spec:
     sourceCriterion:
       requestHeaderName: CF-Connecting-IP
 ---
+# Everyone together, because one visitor can have many addresses, above all with IPv6.
+# Cloudflare answers most requests for pictures and scripts itself, so this is far above
+# normal use.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: per-second
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  rateLimit:
+    average: 100
+    burst: 600
+    sourceCriterion:
+      requestHost: true
+---
 # Everyone together: how many requests may be open at once. An open lab page holds one for
 # its live log.
 apiVersion: traefik.io/v1alpha1

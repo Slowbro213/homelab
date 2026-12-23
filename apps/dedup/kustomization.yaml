@@ -48,7 +48,7 @@ configMapGenerator:
 # heavy for the runner on tux. The tag is the commit.
 images:
   - name: registry.gentoo.lan/dedup/platform
-    newTag: "03baec735f22"
+    newTag: "3110d30bda9b"
   - name: registry.gentoo.lan/dedup/graph
     newTag: "6448de3fbb75"
   - name: registry.gentoo.lan/dedup/registry

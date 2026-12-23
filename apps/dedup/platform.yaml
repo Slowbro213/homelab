@@ -31,7 +31,7 @@ kind: Ingress
 metadata:
   name: dedup
   annotations:
-    traefik.ingress.kubernetes.io/router.middlewares: dedup-per-address@kubernetescrd,dedup-open-requests@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: dedup-per-address@kubernetescrd,dedup-per-second@kubernetescrd,dedup-open-requests@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
