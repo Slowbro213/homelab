@@ -5,7 +5,7 @@ kind: Deployment
 metadata:
   name: safety
 spec:
-  replicas: 1
+  replicas: 0
   strategy:
     type: Recreate
   selector:
