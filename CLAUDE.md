@@ -248,6 +248,11 @@ frontend repos with this pattern; it was removed (commit `45560d8`) — if asked
 frontend app, look at `cntdwn.yaml` and `programmingclub.yaml` as the closest live references
 instead.
 
+Dedup is split over two apps. `dedup` is its five programs, from `deploy/k8s` in its own Gitea repo.
+Its workflows write `.argocd-source-dedup.yaml` there; the Rust pipeline's is started by hand.
+`dedup-stores` is `apps/dedup` here: the databases, the photo store, the Ingress and the daily limits,
+which a push to the Dedup repo must not be able to loosen.
+
 ## The live cluster ("gentoo")
 
 Two nodes, both running **NixOS 26.05** (systemd), k3s `v1.35.6+k3s1` (verified 2026-10-21).
