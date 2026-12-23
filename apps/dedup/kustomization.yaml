@@ -21,6 +21,10 @@ resources:
   - pipeline.yaml
   - vault-token.yaml
 
+# Before the stores, which mount them: Argo CD waits for one wave to be healthy.
+generatorOptions:
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
 configMapGenerator:
   - name: postgres-init
     files:
