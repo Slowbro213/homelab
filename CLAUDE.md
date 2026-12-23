@@ -19,7 +19,7 @@ that points at them.
   and `AppProject` manifest anywhere under that directory is auto-discovered and synced —
   there is no separate registration step.
 - `clusters/gentoo/apps/projects.yaml` — defines the Argo CD `AppProject`s (`gentoo-root`,
-  `infra`, `apps`, `frontends`, `security`) that every `Application` below must reference via
+  `infra`, `apps`, `frontends`, `keyhole`, `security`) that every `Application` below must reference via
   `spec.project`. Each project whitelists which Helm repos (`sourceRepos`), namespaces
   (`destinations`), and resource kinds it may create. When adding a new source repo or a new
   destination namespace, update the relevant `AppProject` here first or the sync will be

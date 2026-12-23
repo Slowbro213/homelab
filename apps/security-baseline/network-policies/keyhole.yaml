@@ -1,0 +1,88 @@
+---
+# ============================================================
+# Namespace: keyhole
+# ============================================================
+# These are here and not in keyhole's repo because strangers use its terminal.
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: keyhole
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress
+---
+# Visitors come through Traefik, and readings from lookout. Keyhole itself connects
+# to nothing, not even DNS.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-to-keyhole
+  namespace: keyhole
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: keyhole
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - { protocol: TCP, port: 8080 }
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: lookout
+      ports:
+        - { protocol: TCP, port: 8081 }
+---
+# Lookout asks Kubernetes and tells keyhole. Nobody may connect to it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-lookout
+  namespace: keyhole
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: lookout
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keyhole
+      ports:
+        - { protocol: TCP, port: 8081 }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # The Kubernetes API, and the endpoint behind it. Some CNIs enforce policy on the
+    # post-NAT destination.
+    - to:
+        - ipBlock:
+            cidr: 10.43.0.1/32
+      ports:
+        - { protocol: TCP, port: 443 }
+    - to:
+        - ipBlock:
+            cidr: 192.168.1.0/24
+      ports:
+        - { protocol: TCP, port: 6443 }

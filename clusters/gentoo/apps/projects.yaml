@@ -102,6 +102,9 @@ spec:
       namespace: pgadmin
     - server: https://kubernetes.default.svc
       namespace: velero
+    # Only for the rights of its lookout, in apps/keyhole.
+    - server: https://kubernetes.default.svc
+      namespace: keyhole
   clusterResourceWhitelist:
     - group: admissionregistration.k8s.io
       kind: MutatingWebhookConfiguration
@@ -275,6 +278,32 @@ spec:
       kind: Ingress
     - group: networking.k8s.io
       kind: NetworkPolicy
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: keyhole
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-100"
+spec:
+  # Not one of the frontends: an account in its namespace may look at the whole
+  # cluster, and the repo of any frontend could have started a pod with it. The
+  # account, its rights and the network policies are in this repo, so keyhole's own
+  # one can't change them.
+  sourceRepos:
+    - https://git.thanaspapa.com/thanas-papa/keyhole.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: keyhole
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: Service
+    - group: apps
+      kind: Deployment
+    - group: networking.k8s.io
+      kind: Ingress
 ---
 apiVersion: argoproj.io/v1alpha1
 kind: AppProject

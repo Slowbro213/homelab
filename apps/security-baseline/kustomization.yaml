@@ -31,10 +31,12 @@ resources:
   - network-policies/kyverno.yaml
   - network-policies/tailscale.yaml
   - network-policies/velero.yaml
+  - network-policies/keyhole.yaml
   - resource-limits/cntdwn.yaml
   - resource-limits/programmingclub.yaml
   - resource-limits/spyal.yaml
   - resource-limits/chess.yaml
   - resource-limits/ghosts.yaml
+  - resource-limits/keyhole.yaml
   - resource-limits/whoami.yaml
   - resource-limits/velero.yaml

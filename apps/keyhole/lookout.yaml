@@ -1,0 +1,48 @@
+# Lookout counts things for the terminal on the website. This is all that its token
+# is good for. Strangers use that terminal, so think twice before adding to it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: lookout
+  namespace: keyhole
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: keyhole-lookout
+rules:
+  # Whether the two machines are up, by name, and how busy they are.
+  - apiGroups: [""]
+    resources: [nodes]
+    resourceNames: [cachyos, registry.gentoo.lan]
+    verbs: [get]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    resourceNames: [cachyos, registry.gentoo.lan]
+    verbs: [get]
+  - apiGroups: [metrics.k8s.io]
+    resources: [nodes]
+    resourceNames: [cachyos, registry.gentoo.lan]
+    verbs: [get]
+  # How many pods are running. Their metrics are enough for that, and unlike the
+  # pods themselves they contain no environment variables.
+  - apiGroups: [metrics.k8s.io]
+    resources: [pods]
+    verbs: [list]
+  # How many services there are.
+  - apiGroups: [""]
+    resources: [services]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: keyhole-lookout
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: keyhole-lookout
+subjects:
+  - kind: ServiceAccount
+    name: lookout
+    namespace: keyhole
