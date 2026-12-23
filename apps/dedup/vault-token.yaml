@@ -1,0 +1,81 @@
+# The platform's Vault token encrypts with the demo's own keys and nothing else. It lasts 30
+# days from its last renewal, which this does daily. If it ever ran out, make a new one with
+# apps/dedup/vault_secrets.py.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: renew-vault-token
+spec:
+  schedule: "20 5 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 3
+      activeDeadlineSeconds: 600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: renew-vault-token
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            fsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: renew
+              image: hashicorp/vault:1.21.2@sha256:eb0ba6836e8d4699b7a1e8ca70d8433f7b87dcd067e6d82dff237d3ed2600ea0
+              command:
+                - /bin/sh
+                - -euc
+                - |
+                  # A new Pod's first second can fall before the network policies know it.
+                  for attempt in $(seq 30); do
+                    vault token renew -format=json >/dev/null && echo renewed && exit 0
+                    sleep 2
+                  done
+                  exit 1
+              env:
+                - name: HOME
+                  value: /tmp
+                - name: VAULT_ADDR
+                  value: https://vault-active.vault.svc:8200
+                - name: VAULT_CACERT
+                  value: /etc/ssl/gentoo/ca.crt
+                - name: VAULT_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: dedup-platform
+                      key: VAULT_TOKEN
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 20m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+                - name: ca
+                  mountPath: /etc/ssl/gentoo
+                  readOnly: true
+          volumes:
+            - name: tmp
+              emptyDir: {}
+            - name: ca
+              secret:
+                secretName: gentoo-internal-ca-bundle

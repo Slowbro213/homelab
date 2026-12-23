@@ -1,0 +1,153 @@
+# The site and the lab, the worker that applies results and erases, and the outbox.
+# One Pod, because none of them is any use without the others.
+apiVersion: v1
+kind: Service
+metadata:
+  name: dedup
+spec:
+  selector:
+    app.kubernetes.io/name: platform
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# One-time photo addresses, for the safety check and the pipeline only. The network
+# policies keep everyone else out, and the Ingress must never point here.
+apiVersion: v1
+kind: Service
+metadata:
+  name: leases
+spec:
+  selector:
+    app.kubernetes.io/name: platform
+  ports:
+    - name: leases
+      port: 7791
+      targetPort: leases
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dedup
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dedup.thanaspapa.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dedup
+                port:
+                  name: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: platform
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: platform
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: platform
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: registry.gentoo.lan
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: registry.gentoo.lan/dedup/platform
+          command: [./dedupe, migrate, up]
+          envFrom: &settings
+            - configMapRef:
+                name: platform-settings
+            - secretRef:
+                name: dedup-platform
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources: &resources
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 192Mi
+          volumeMounts: &mounts
+            - name: ca
+              mountPath: /etc/ssl/gentoo
+              readOnly: true
+        - name: streams
+          image: registry.gentoo.lan/dedup/platform
+          command: [./dedupe, streams]
+          envFrom: *settings
+          env:
+            # The only credential that may create a stream.
+            - name: NATS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dedup-nats
+                  key: OPERATOR_URL
+          securityContext: *locked
+          resources: *resources
+      containers:
+        - name: demo
+          image: registry.gentoo.lan/dedup/platform
+          command: [./dedupe, demo]
+          envFrom: *settings
+          ports:
+            - name: http
+              containerPort: 7790
+            - name: leases
+              containerPort: 7791
+          readinessProbe:
+            httpGet:
+              path: /privacy
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /privacy
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 20
+            failureThreshold: 6
+          securityContext: *locked
+          resources: *resources
+          volumeMounts: *mounts
+        - name: worker
+          image: registry.gentoo.lan/dedup/platform
+          command: [./dedupe, worker]
+          envFrom: *settings
+          securityContext: *locked
+          resources: *resources
+          volumeMounts: *mounts
+        - name: outbox
+          image: registry.gentoo.lan/dedup/platform
+          command: [./dedupe, outbox]
+          envFrom: *settings
+          securityContext: *locked
+          resources: *resources
+          volumeMounts: *mounts
+      volumes:
+        - name: ca
+          secret:
+            secretName: gentoo-internal-ca-bundle

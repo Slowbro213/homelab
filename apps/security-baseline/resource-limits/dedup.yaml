@@ -1,0 +1,17 @@
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-resource-limits
+  namespace: dedup
+spec:
+  limits:
+    # No cpu in max: without a cpu default it would become the container's limit.
+    - type: Container
+      defaultRequest:
+        cpu: 25m
+        memory: 32Mi
+      default:
+        memory: 128Mi
+      # The pipeline holds the model and a few decoded photos.
+      max:
+        memory: 2560Mi

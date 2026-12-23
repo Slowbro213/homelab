@@ -13,6 +13,7 @@ locals {
     cloudflare             = { namespaces = ["cloudflare"] }
     cloudflare-friend      = { namespaces = ["cloudflare-friend"] }
     cntdwn                 = { namespaces = ["cntdwn"] }
+    dedup                  = { namespaces = ["dedup"] }
     ghosts                 = { namespaces = ["ghosts"] }
     gitea                  = { namespaces = ["gitea"] }
     gitea-runners          = { namespaces = ["gitea-runners"] }

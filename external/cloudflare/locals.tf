@@ -6,5 +6,5 @@ locals {
 
   traefik = "http://traefik.kube-system.svc.cluster.local:80"
 
-  tunnel_hostnames = ["git", "cntdwn", "pclub", "spyal", "chess", "ghosts", "keyhole"]
+  tunnel_hostnames = ["git", "cntdwn", "pclub", "spyal", "chess", "ghosts", "keyhole", "dedup"]
 }

@@ -1,0 +1,93 @@
+# The Rust pipeline: the photo's vector, its corners, the search and the comparison. It runs
+# on the CPU, on the faster node, away from the stores.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pipeline
+spec:
+  replicas: 1
+  # The work queue allows one consumer per lane.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pipeline
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: pipeline
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: cachyos
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: model
+          image: registry.gentoo.lan/dedup/model
+          command: [cp, /sscd.onnx, /model/sscd.onnx]
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 25m
+              memory: 16Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: model
+              mountPath: /model
+      containers:
+        - name: pipeline
+          image: registry.gentoo.lan/dedup/pipeline
+          env:
+            - name: APP_ENV
+              value: production
+            - name: SSCD_MODEL_PATH
+              value: /model/sscd.onnx
+            - name: SSCD_MODEL_VARIANT
+              value: mixup
+            - name: QDRANT_URL
+              value: http://qdrant:6333
+            - name: GRAPH_URL
+              value: http://graph:9100
+            - name: REGISTRY_URL
+              value: http://registry:9200
+            - name: PIPELINE_FETCH_LEASE_URL
+              value: http://leases:7791/internal/v1/fetch-leases
+            - name: TRACE_EVENTS
+              value: "true"
+            # Half of the node's eight threads, so the control plane keeps its share.
+            - name: PIPELINE_ORT_INTRA_THREADS
+              value: "4"
+            - name: PIPELINE_VERIFY_CONCURRENCY
+              value: "2"
+            - name: MALLOC_ARENA_MAX
+              value: "2"
+          envFrom:
+            - secretRef:
+                name: dedup-pipeline
+          securityContext: *locked
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              memory: 2560Mi
+          volumeMounts:
+            - name: model
+              mountPath: /model
+              readOnly: true
+      volumes:
+        - name: model
+          emptyDir:
+            sizeLimit: 256Mi

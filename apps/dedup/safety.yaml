@@ -1,0 +1,56 @@
+# safetyd fetches every photo first and asks Azure AI Content Safety about it. Nothing else
+# may open a photo until it has answered.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: safety
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: safety
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: safety
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: cachyos
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: safety
+          image: registry.gentoo.lan/dedup/safety
+          env:
+            - name: APP_ENV
+              value: production
+            - name: GOMEMLIMIT
+              value: 400MiB
+            - name: REGISTRY_ADDR
+              value: registry:9200
+            - name: PLATFORM_URL
+              value: http://leases:7791
+            - name: TRACE_EVENTS
+              value: "true"
+          envFrom:
+            - secretRef:
+                name: dedup-safety
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi

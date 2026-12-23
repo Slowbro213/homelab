@@ -45,6 +45,15 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: rustfs
+        # The Dedup demo encrypts with its own transit keys, and renews its token.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: dedup
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [platform, renew-vault-token]
       ports:
         - protocol: TCP
           port: 8200

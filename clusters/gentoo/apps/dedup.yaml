@@ -1,0 +1,22 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dedup
+  namespace: argocd
+spec:
+  project: dedup
+
+  source:
+    repoURL: https://github.com/Slowbro213/homelab.git
+    targetRevision: main
+    path: apps/dedup
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dedup
+
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true

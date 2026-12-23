@@ -1,0 +1,84 @@
+# graphd is the only one that talks to Neo4j.
+apiVersion: v1
+kind: Service
+metadata:
+  name: graph
+spec:
+  selector:
+    app.kubernetes.io/name: graph
+  ports:
+    - name: grpc
+      port: 9100
+      targetPort: grpc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: graph
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: graph
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: graph
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: registry.gentoo.lan
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: migrate
+          image: registry.gentoo.lan/dedup/graph
+          args: [migrate]
+          env: &env
+            - name: APP_ENV
+              value: production
+            - name: GOMEMLIMIT
+              value: 100MiB
+            - name: NEO4J_URI
+              value: bolt://neo4j:7687
+          envFrom: &secrets
+            - secretRef:
+                name: dedup-graph
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources: &resources
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      containers:
+        - name: graph
+          image: registry.gentoo.lan/dedup/graph
+          args: [serve]
+          env: *env
+          envFrom: *secrets
+          ports:
+            - name: grpc
+              containerPort: 9100
+          readinessProbe:
+            tcpSocket:
+              port: grpc
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: grpc
+            periodSeconds: 20
+            failureThreshold: 6
+          securityContext: *locked
+          resources: *resources

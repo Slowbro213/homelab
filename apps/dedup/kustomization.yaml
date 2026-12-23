@@ -1,0 +1,49 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dedup
+
+# The public demo of Dedup, at dedup.thanaspapa.com. Everything it stores is thrown
+# away within two days of a visit, so nothing here is backed up: the volumes are
+# local-path, which Velero skips, and its Postgres is its own instead of the shared
+# cluster, which archives to R2. Losing a node means starting empty, not restoring.
+#
+# The namespace, the network policies and the limits are in apps/security-baseline, the
+# secrets in apps/secrets/vault-sync.
+resources:
+  - postgres.yaml
+  - nats.yaml
+  - qdrant.yaml
+  - neo4j.yaml
+  - registry.yaml
+  - graph.yaml
+  - platform.yaml
+  - safety.yaml
+  - pipeline.yaml
+  - vault-token.yaml
+
+configMapGenerator:
+  - name: postgres-init
+    files:
+      - databases.sh=postgres-init.sh
+  - name: nats-config
+    files:
+      - nats.conf
+  - name: platform-settings
+    envs:
+      - platform.env
+
+# Built from the Dedup repository, and pushed by hand: the Rust and OpenCV build is too
+# heavy for the runner on tux. The tag is the commit.
+images:
+  - name: registry.gentoo.lan/dedup/platform
+    newTag: "6448de3fbb75"
+  - name: registry.gentoo.lan/dedup/graph
+    newTag: "6448de3fbb75"
+  - name: registry.gentoo.lan/dedup/registry
+    newTag: "6448de3fbb75"
+  - name: registry.gentoo.lan/dedup/safety
+    newTag: "6448de3fbb75"
+  - name: registry.gentoo.lan/dedup/pipeline
+    newTag: "0f2a77b87896"
+  - name: registry.gentoo.lan/dedup/model
+    newTag: sscd-mixup-9f26bd4c848c

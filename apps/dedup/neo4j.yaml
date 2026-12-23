@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: neo4j
+spec:
+  selector:
+    app.kubernetes.io/name: neo4j
+  ports:
+    - name: bolt
+      port: 7687
+      targetPort: bolt
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: neo4j
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  serviceName: neo4j
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: neo4j
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: neo4j
+    spec:
+      automountServiceAccountToken: false
+      # Neo4j reads every NEO4J_* variable as a setting, and refuses the ones
+      # Kubernetes would add for the Service of the same name.
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/hostname: registry.gentoo.lan
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 7474
+        runAsGroup: 7474
+        fsGroup: 7474
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: neo4j
+          image: neo4j:5.26.30-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
+          env:
+            - name: NEO4J_AUTH
+              valueFrom:
+                secretKeyRef:
+                  name: dedup-neo4j
+                  key: NEO4J_AUTH
+            - name: NEO4J_server_memory_heap_initial__size
+              value: 192m
+            - name: NEO4J_server_memory_heap_max__size
+              value: 256m
+            - name: NEO4J_server_memory_pagecache_size
+              value: 64m
+            - name: NEO4J_db_tx__log_rotation_retention__policy
+              value: 1 days 64M
+            - name: NEO4J_dbms_usage__report_enabled
+              value: "false"
+          ports:
+            - name: bolt
+              containerPort: 7687
+          startupProbe:
+            tcpSocket:
+              port: bolt
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: bolt
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: bolt
+            periodSeconds: 20
+            failureThreshold: 6
+          # The image writes its settings into its own file system at every start.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 512Mi
+            limits:
+              memory: 832Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        storageClassName: local-path
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 3Gi
