@@ -21,7 +21,7 @@ spec:
   syncPolicy:
     automated:
       enabled: true
-      prune: false
+      prune: true
       selfHeal: true
 ---
 # Its databases, its photo store, its limits and its Ingress.
