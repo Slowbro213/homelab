@@ -18,5 +18,5 @@ spec:
   syncPolicy:
     automated:
       enabled: true
-      prune: true
+      prune: false
       selfHeal: true
