@@ -54,7 +54,7 @@ images:
   - name: registry.gentoo.lan/dedup/registry
     newTag: "6448de3fbb75"
   - name: registry.gentoo.lan/dedup/safety
-    newTag: "03baec735f22"
+    newTag: "e8b19c262772"
   - name: registry.gentoo.lan/dedup/pipeline
     newTag: "0f2a77b87896"
   - name: registry.gentoo.lan/dedup/model
