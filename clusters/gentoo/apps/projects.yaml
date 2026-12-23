@@ -331,6 +331,10 @@ spec:
       kind: StatefulSet
     - group: batch
       kind: CronJob
+    - group: batch
+      kind: Job
+    - group: traefik.io
+      kind: Middleware
     - group: cert-manager.io
       kind: Certificate
     - group: networking.k8s.io

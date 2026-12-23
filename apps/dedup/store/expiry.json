@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {
+      "id": "expire-uploads",
+      "status": "Enabled",
+      "expiration": {
+        "days": 1
+      }
+    }
+  ]
+}

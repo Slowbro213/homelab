@@ -38,6 +38,10 @@ spec:
               value: registry:9200
             - name: PLATFORM_URL
               value: http://leases:7791
+            # The hard limit on what Azure can cost: how often a day it is asked, retries
+            # included. 31 such days are 4,650 checks, and 5,000 a month are free.
+            - name: SAFETY_DAILY_CALLS
+              value: "150"
             - name: TRACE_EVENTS
               value: "true"
           envFrom:

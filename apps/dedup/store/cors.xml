@@ -1,0 +1,10 @@
+<CORSConfiguration>
+  <CORSRule>
+    <ID>demo-page</ID>
+    <AllowedOrigin>https://dedup.thanaspapa.com</AllowedOrigin>
+    <AllowedMethod>GET</AllowedMethod>
+    <AllowedMethod>PUT</AllowedMethod>
+    <AllowedHeader>content-type</AllowedHeader>
+    <MaxAgeSeconds>3600</MaxAgeSeconds>
+  </CORSRule>
+</CORSConfiguration>

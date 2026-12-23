@@ -1,8 +1,8 @@
 # ============================================================
 # Namespace: dedup
 # ============================================================
-# Strangers send photos here, so every program reaches only what it needs. Only the site's
-# port is open to Traefik.
+# Strangers send photos here, so every program reaches only what it needs. Only the site and
+# the photo store are open to Traefik.
 
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -97,7 +97,7 @@ spec:
               component: server
       ports:
         - { protocol: TCP, port: 8200 }
-    # The bucket and Turnstile.
+    # The photo store's public address, and Turnstile.
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
@@ -386,3 +386,47 @@ spec:
               component: server
       ports:
         - { protocol: TCP, port: 8200 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-store
+  namespace: dedup
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: store
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: store-setup
+      ports:
+        - { protocol: TCP, port: 9000 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-store-setup
+  namespace: dedup
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: store-setup
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: store
+      ports:
+        - { protocol: TCP, port: 9000 }

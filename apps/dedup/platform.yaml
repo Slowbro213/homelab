@@ -30,6 +30,8 @@ apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: dedup
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: dedup-per-address@kubernetescrd,dedup-open-requests@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
