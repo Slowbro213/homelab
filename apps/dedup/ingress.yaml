@@ -1,0 +1,21 @@
+# Here and not in the Dedup repo, because it carries the request limits. It must only ever
+# point at the site: `leases` hands out photo addresses, and is for the workers.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dedup
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: dedup-per-address@kubernetescrd,dedup-per-second@kubernetescrd,dedup-open-requests@kubernetescrd
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dedup.thanaspapa.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dedup
+                port:
+                  name: http

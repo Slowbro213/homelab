@@ -313,9 +313,10 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "-100"
 spec:
-  # A whole system with stores of its own, which `frontends` may not create.
+  # Dedup's own programs. Strangers send photos to them, so their repo may change only the
+  # programs, and not the limits, the Ingress or the stores around them.
   sourceRepos:
-    - https://github.com/Slowbro213/homelab.git
+    - https://git.thanaspapa.com/thanas-papa/dedup.git
   destinations:
     - server: https://kubernetes.default.svc
       namespace: dedup
@@ -327,6 +328,27 @@ spec:
       kind: Service
     - group: apps
       kind: Deployment
+---
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: dedup-stores
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-100"
+spec:
+  # The stores Dedup has for itself, which `frontends` may not create.
+  sourceRepos:
+    - https://github.com/Slowbro213/homelab.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: dedup
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: ConfigMap
+    - group: ""
+      kind: Service
     - group: apps
       kind: StatefulSet
     - group: batch

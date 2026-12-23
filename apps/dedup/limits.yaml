@@ -1,5 +1,21 @@
+# How often a day, for everyone together. The programs read these when they start, so after a
+# change: kubectl -n dedup rollout restart deployment platform safety
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: demo-limits
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+data:
+  # The hard limit on what Azure can cost: how often it is asked, retries included. 31 such
+  # days are 4,650 checks, and 5,000 a month are free.
+  SAFETY_DAILY_CALLS: "180"
+  # With the 50 library photos it stays inside the line above. 0 stops uploads and lets
+  # deletions go on.
+  DEMO_DAILY_UPLOADS: "100"
+---
 # What one address, and everyone together, may ask of the nodes. The lab has limits of its
-# own on top: visits and uploads a day, and Azure calls a day (platform.env and safety.yaml).
+# own on top, for each network.
 #
 # Cloudflare names the visitor in CF-Connecting-IP. The workers fetch photos through the
 # public address too, so they share the homelab's own.

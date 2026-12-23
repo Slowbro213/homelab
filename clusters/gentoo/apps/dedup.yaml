@@ -1,10 +1,37 @@
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
+  # The name must stay `dedup`: the app's Gitea Actions workflows write
+  # deploy/k8s/.argocd-source-dedup.yaml, and Argo CD only picks that override up
+  # when the filename matches the Application name.
   name: dedup
   namespace: argocd
 spec:
   project: dedup
+
+  source:
+    repoURL: https://git.thanaspapa.com/thanas-papa/dedup.git
+    targetRevision: main
+    path: deploy/k8s
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: dedup
+
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: false
+      selfHeal: true
+---
+# Its databases, its photo store, its limits and its Ingress.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: dedup-stores
+  namespace: argocd
+spec:
+  project: dedup-stores
 
   source:
     repoURL: https://github.com/Slowbro213/homelab.git
@@ -18,5 +45,5 @@ spec:
   syncPolicy:
     automated:
       enabled: true
-      prune: false
+      prune: true
       selfHeal: true
