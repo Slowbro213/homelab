@@ -9,7 +9,7 @@ metadata:
 data:
   # The hard limit on what Azure can cost: how often it is asked, retries included. 31 such
   # days are 4,650 checks, and 5,000 a month are free.
-  SAFETY_DAILY_CALLS: "180"
+  SAFETY_DAILY_CALLS: "150"
   # With the 50 library photos it stays inside the line above. 0 stops uploads and lets
   # deletions go on.
   DEMO_DAILY_UPLOADS: "100"
