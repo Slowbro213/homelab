@@ -249,7 +249,7 @@ frontend app, look at `cntdwn.yaml` and `programmingclub.yaml` as the closest li
 instead.
 
 Dedup is split over two apps. `dedup` is its five programs, from `deploy/k8s` in its own Gitea repo.
-Its workflows write `.argocd-source-dedup.yaml` there; the Rust pipeline's is started by hand.
+Its workflows write `.argocd-source-dedup.yaml` there; the Rust pipeline has one of its own.
 `dedup-stores` is `apps/dedup` here: the databases, the photo store, the Ingress and the daily limits,
 which a push to the Dedup repo must not be able to loosen.
 
