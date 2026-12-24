@@ -12,6 +12,8 @@ metadata:
     # Application in the cluster (`argocd`), because there is no app repo to write it to.
     argocd-image-updater.argoproj.io/image-list: app=registry.gentoo.lan/frontends/website:main
     argocd-image-updater.argoproj.io/app.update-strategy: digest
+    # Without this it skips the image until it has seen a pod run it.
+    argocd-image-updater.argoproj.io/app.force-update: "true"
     argocd-image-updater.argoproj.io/write-back-method: argocd
 spec:
   project: frontends
