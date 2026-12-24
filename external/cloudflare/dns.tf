@@ -9,6 +9,15 @@ resource "cloudflare_dns_record" "tunnel" {
   ttl     = 1
 }
 
+resource "cloudflare_dns_record" "website" {
+  zone_id = local.zone_id
+  name    = local.zone_name
+  type    = "CNAME"
+  content = "${local.tunnel_id}.cfargotunnel.com"
+  proxied = true
+  ttl     = 1
+}
+
 resource "cloudflare_dns_record" "google_site_verification" {
   zone_id = local.zone_id
   name    = local.zone_name

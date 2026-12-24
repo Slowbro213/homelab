@@ -30,5 +30,6 @@ locals {
     spyal                  = { namespaces = ["spyal"] }
     vault-secrets-operator = { namespaces = ["vault-secrets-operator"], service_account = "vault-secrets-operator-controller-manager" }
     vault-snapshot         = { namespaces = ["vault"], service_account = "vault-snapshot" }
+    website                = { namespaces = ["website"] }
   }
 }

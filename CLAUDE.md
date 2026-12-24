@@ -248,6 +248,11 @@ frontend repos with this pattern; it was removed (commit `45560d8`) — if asked
 frontend app, look at `cntdwn.yaml` and `programmingclub.yaml` as the closest live references
 instead.
 
+The website, `thanaspapa.com`, comes from the private Gitea repo `cv-website`. Argo CD can't read that, so its
+manifests are here in `apps/website`, and there is no `.argocd-source-*.yaml`. Its workflow moves the tag `main`, and the
+image updater sets the digest on the live `website` Application (`write-back-method: argocd`), which git doesn't show.
+The bare domain has its own record and tunnel route, next to `local.tunnel_hostnames`.
+
 Dedup is split over two apps. `dedup` is its five programs, from `deploy/k8s` in its own Gitea repo.
 Its workflows write `.argocd-source-dedup.yaml` there; the Rust pipeline has one of its own.
 `dedup-stores` is `apps/dedup` here: the databases, the photo store, the Ingress and the daily limits,
@@ -521,8 +526,11 @@ the workstation; unlike `clusters/`, committing them deploys nothing.
 
 - `external/cloudflare` — the `thanaspapa.com` zone settings, DNS records, the `gentoo` tunnel's
   ingress routes, the chess Access app and policy, the two `vault-kms` rulesets, the website's `www`
-  redirect and page settings, and the three R2 backup buckets. Not the website itself (Workers Builds,
-  in `cv-website`), not the
+  redirect and page settings, and the three R2 backup buckets. Not the website's cache rule
+  (`website_cache`, phase `http_request_cache_settings`): the API token may not read or write cache rules,
+  so a plan with it fails. It was made through the API on 2026-12-24, says "cache everything on
+  `thanaspapa.com`, respect the origin for both TTLs", and can move here once the token has the zone
+  permission Cache Rules: Edit. Not the
   tunnel object or its token (Vault), not the `kms` record or the Worker (wrangler, in
   `vault-kms-worker`), and nothing for `curepharm.org` (unrelated site in the same account).
 - `external/tailscale` — the tailnet policy (`policy.hujson`) and DNS preferences. Not devices

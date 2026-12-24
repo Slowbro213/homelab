@@ -33,6 +33,7 @@ resources:
   - network-policies/velero.yaml
   - network-policies/keyhole.yaml
   - network-policies/dedup.yaml
+  - network-policies/website.yaml
   - resource-limits/cntdwn.yaml
   - resource-limits/programmingclub.yaml
   - resource-limits/spyal.yaml
