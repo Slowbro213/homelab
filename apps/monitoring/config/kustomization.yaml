@@ -12,4 +12,3 @@ resources:
   - alertmanagerconfig-discord.yaml
   - grafana-dashboard-node-health.yaml
   - servicemonitor-smartctl-exporter.yaml
-  - grafana-data.yaml

@@ -14,6 +14,8 @@ apiVersion: apps/v1
 kind: StatefulSet
 metadata:
   name: neo4j
+  labels:
+    sablierapp.dev/enable: "true"
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:

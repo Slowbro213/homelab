@@ -13,12 +13,60 @@ spec:
     repoURL: https://git.thanaspapa.com/thanas-papa/dedup.git
     targetRevision: main
     path: deploy/k8s
+    kustomize:
+      patches:
+        - target: {kind: Deployment, name: graph}
+          patch: |-
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: graph
+              labels:
+                sablierapp.dev/enable: "true"
+        # KEDA controls the worker. A native sidecar blocks its startup until
+        # graph and Neo4j are ready and renews both sessions until it exits.
+        - target: {kind: Deployment, name: pipeline}
+          patch: |-
+            - op: add
+              path: /spec/template/spec/initContainers/-
+              value:
+                name: graph-session
+                restartPolicy: Always
+                image: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+                env:
+                  - name: WAKE_URL
+                    value: http://wake-sessions.pgadmin.svc.cluster.local:8106/wake
+                command:
+                  - /bin/sh
+                  - -c
+                  - |
+                    while sleep 60; do
+                      wget -T 90 -O /dev/null "$WAKE_URL" || echo "Graph session renewal failed" >&2
+                    done
+                startupProbe:
+                  exec:
+                    command: ["/bin/sh", "-ec", 'wget -T 90 -O /dev/null "$WAKE_URL"']
+                  timeoutSeconds: 95
+                  periodSeconds: 5
+                  failureThreshold: 30
+                resources:
+                  requests: {cpu: 2m, memory: 4Mi}
+                  limits: {memory: 24Mi}
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities: {drop: [ALL]}
 
   destination:
     server: https://kubernetes.default.svc
     namespace: dedup
 
   ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: graph
+      namespace: dedup
+      jsonPointers: [/spec/replicas]
     - group: apps
       kind: Deployment
       name: pipeline
@@ -50,7 +98,15 @@ spec:
     server: https://kubernetes.default.svc
     namespace: dedup
 
+  ignoreDifferences:
+    - group: apps
+      kind: StatefulSet
+      name: neo4j
+      namespace: dedup
+      jsonPointers: [/spec/replicas]
   syncPolicy:
+    syncOptions:
+      - RespectIgnoreDifferences=true
     automated:
       enabled: true
       prune: true
