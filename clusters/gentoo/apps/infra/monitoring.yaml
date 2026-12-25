@@ -57,13 +57,8 @@ spec:
         grafana:
           labels:
             sablierapp.dev/enable: "true"
-          deploymentStrategy:
-            type: Recreate
+          # Dashboards and data sources are provisioned on each wake.
           persistence:
-            enabled: true
-            type: pvc
-            existingClaim: grafana-data
-          initChownData:
             enabled: false
           rbac:
             namespaced: true
