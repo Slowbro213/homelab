@@ -12,6 +12,20 @@ spec:
     - host: dedup.thanaspapa.com
       http:
         paths:
+          # Graph reads need Neo4j. Static files and session checks stay fast
+          # even when the graph is asleep. Keep the same request limits.
+          - path: /api/collections
+            pathType: Prefix
+            backend:
+              service:
+                name: http-wake
+                port: {name: http}
+          - path: /v1
+            pathType: Prefix
+            backend:
+              service:
+                name: http-wake
+                port: {name: http}
           - path: /
             pathType: Prefix
             backend:
