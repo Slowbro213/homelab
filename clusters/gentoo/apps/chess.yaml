@@ -13,15 +13,38 @@ spec:
     repoURL: https://git.thanaspapa.com/thanas-papa/chess.git
     targetRevision: main
     path: deploy/k8s
+    kustomize:
+      patches:
+        - target: {kind: Deployment, name: chess}
+          patch: |-
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: chess
+              labels:
+                sablierapp.dev/enable: "true"
+              annotations:
+                sablierapp.dev/active.replicas: "2"
+        - target: {kind: Ingress, name: chess}
+          patch: |-
+            - {op: test, path: /spec/rules/0/http/paths/0/backend/service/name, value: chess}
+            - {op: replace, path: /spec/rules/0/http/paths/0/backend/service/name, value: http-wake}
 
   destination:
     server: https://kubernetes.default.svc
     namespace: chess
 
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: chess
+      namespace: chess
+      jsonPointers: [/spec/replicas]
   syncPolicy:
     automated:
       enabled: true
       prune: true
       selfHeal: true
     syncOptions:
+      - RespectIgnoreDifferences=true
       - CreateNamespace=true

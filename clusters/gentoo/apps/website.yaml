@@ -27,8 +27,16 @@ spec:
     server: https://kubernetes.default.svc
     namespace: website
 
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: website
+      namespace: website
+      jsonPointers: [/spec/replicas]
   syncPolicy:
     automated:
       enabled: true
       prune: true
       selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true

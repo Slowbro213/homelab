@@ -5,6 +5,9 @@ metadata:
   namespace: website
   labels:
     app.kubernetes.io/name: website
+    sablierapp.dev/enable: "true"
+  annotations:
+    sablierapp.dev/active.replicas: "2"
 spec:
   # One on each node, so that the site stays up while one of them is away.
   replicas: 2

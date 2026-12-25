@@ -10,15 +10,38 @@ spec:
     repoURL: https://git.thanaspapa.com/thanas-papa/programmingclub.git
     targetRevision: main
     path: deploy/k8s
+    kustomize:
+      patches:
+        - target: {kind: Deployment, name: programmingclub-web}
+          patch: |-
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: programmingclub-web
+              labels:
+                sablierapp.dev/enable: "true"
+        - target: {kind: Ingress, name: programmingclub}
+          patch: |-
+            - {op: test, path: /spec/rules/0/http/paths/2/backend/service/name, value: programmingclub-readonly-proxy}
+            - {op: replace, path: /spec/rules/0/http/paths/2/backend/service/name, value: http-wake}
+            - {op: test, path: /spec/rules/1/http/paths/2/backend/service/name, value: programmingclub-readonly-proxy}
+            - {op: replace, path: /spec/rules/1/http/paths/2/backend/service/name, value: http-wake}
 
   destination:
     server: https://kubernetes.default.svc
     namespace: programmingclub
 
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: programmingclub-web
+      namespace: programmingclub
+      jsonPointers: [/spec/replicas]
   syncPolicy:
     automated:
       enabled: true
       prune: true
       selfHeal: true
     syncOptions:
+      - RespectIgnoreDifferences=true
       - CreateNamespace=true

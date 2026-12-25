@@ -17,6 +17,6 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: website
+                name: http-wake
                 port:
                   name: http

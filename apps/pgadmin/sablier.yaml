@@ -44,6 +44,7 @@ spec:
             - start
             - --provider.name=kubernetes
             - --provider.kubernetes.readiness=endpoints
+            - --provider.kubernetes.ready-on-first-replica=true
             - --provider.reject-unlabeled-requests=true
             - --provider.verify-enabled-on-expiration=true
             # Adopt a running session on restart or manual scale-up.
