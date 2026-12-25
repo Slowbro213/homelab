@@ -419,6 +419,21 @@ check_pods() {
   done
 }
 
+# Only suppress the detached-volume warning for a bound claim actually
+# mounted by an opted-in, sleeping Deployment in the same namespace.
+sleeping_volume_owner() {
+  local pv="$1" claim="$2" namespace
+  namespace=$(jq -er --arg pv "$pv" --arg claim "$claim" '
+    .items[] | select(.metadata.name == $claim and .spec.volumeName == $pv and
+      .status.phase == "Bound") | .metadata.namespace' <<<"${DATA[ctl:pvc_json]}") || return 1
+  jq -er --arg ns "$namespace" --arg claim "$claim" '
+    [.items[] | select(.metadata.namespace == $ns and
+      any(.spec.template.spec.volumes[]?; .persistentVolumeClaim.claimName == $claim))]
+    | select(length == 1) | .[0]
+    | select(.metadata.labels["sablierapp.dev/enable"] == "true" and .spec.replicas == 0)
+    | .metadata.name' <<<"${DATA[ctl:deploy_json]}"
+}
+
 check_storage() {
   should_run storage || return 0
   section "Persistent storage (PV/PVC, Longhorn)"
@@ -450,7 +465,7 @@ check_storage() {
     done < <(jq -r '.items[] | select(.status.phase!="Bound") | [.metadata.namespace,.metadata.name,.status.phase] | @tsv' <<<"$pvcj")
   fi
 
-  local lvj="${DATA[ctl:longhorn_vol_json]}"
+  local lvj="${DATA[ctl:longhorn_vol_json]}" owner
   if is_json "$lvj"; then
     while IFS=$'\t' read -r name robustness state pvc; do
       [ -z "$name" ] && continue
@@ -461,12 +476,8 @@ check_storage() {
         unknown)
           if [ "$pvc" = "-" ]; then
             record WARN "longhorn-vol/$name" "unknown/$state, no bound PVC - orphaned volume, safe-to-review candidate for cleanup"
-          elif [[ $state == detached && $pvc == pgadmin-data ]] &&
-               jq -e --arg pv "$name" 'any(.items[]; .metadata.namespace == "pgadmin" and
-                 .metadata.name == "pgadmin-data" and .spec.volumeName == $pv and .status.phase == "Bound")' <<<"$pvcj" >/dev/null &&
-               jq -e 'any(.items[]; .metadata.namespace == "pgadmin" and
-                 .metadata.name == "pgadmin" and .spec.replicas == 0)' <<<"${DATA[ctl:deploy_json]}" >/dev/null; then
-            record INFO "longhorn-vol/$name" "detached ($pvc) - pgAdmin is scaled to zero"
+          elif [[ $state == detached ]] && owner=$(sleeping_volume_owner "$name" "$pvc"); then
+            record INFO "longhorn-vol/$name" "detached ($pvc) - $owner is scaled to zero"
           else
             record WARN "longhorn-vol/$name" "unknown/$state ($pvc)"
           fi
