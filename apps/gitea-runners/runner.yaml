@@ -122,7 +122,8 @@ spec:
           resources:
             requests:
               cpu: 100m
-              memory: 256Mi
+              # Allow for a single build alongside Prometheus on the worker.
+              memory: 512Mi
             limits:
               # buildah (vfs storage driver, chroot isolation) builds into its own container
               # storage under /var/lib/containers/storage in the runner's writable layer, so

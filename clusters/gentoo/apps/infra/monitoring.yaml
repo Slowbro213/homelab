@@ -59,6 +59,13 @@ spec:
             namespaced: true
 
           sidecar:
+            # Separate dashboard and data source watchers, each around 70 MiB.
+            resources:
+              requests:
+                cpu: 5m
+                memory: 64Mi
+              limits:
+                memory: 192Mi
             dashboards:
               searchNamespace:
                 - monitoring
@@ -69,7 +76,7 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 128Mi
+              memory: 192Mi
             limits:
               memory: 512Mi
 
@@ -249,7 +256,7 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                memory: 512Mi
+                memory: 896Mi
               limits:
                 memory: 1536Mi
             storageSpec:
