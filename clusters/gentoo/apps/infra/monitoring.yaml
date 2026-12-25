@@ -55,6 +55,16 @@ spec:
             interval: 30s
 
         grafana:
+          labels:
+            sablierapp.dev/enable: "true"
+          deploymentStrategy:
+            type: Recreate
+          persistence:
+            enabled: true
+            type: pvc
+            existingClaim: grafana-data
+          initChownData:
+            enabled: false
           rbac:
             namespaced: true
 
@@ -124,8 +134,17 @@ spec:
               cert-manager.io/cluster-issuer: gentoo-internal-ca
             hosts:
               - grafana.gentoo.lan
-            path: /
-            pathType: Prefix
+            # The chart always emits one direct path. Keep scraping
+            # independent of the idle timer and wake on browser/API traffic.
+            path: /metrics
+            pathType: Exact
+            extraPaths:
+              - path: /
+                pathType: Prefix
+                backend:
+                  service:
+                    name: http-wake
+                    port: {number: 80}
             tls:
               - secretName: grafana-gentoo-lan-tls
                 hosts:
@@ -303,11 +322,18 @@ spec:
     server: https://kubernetes.default.svc
     namespace: monitoring
 
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: monitoring-grafana
+      namespace: monitoring
+      jsonPointers: [/spec/replicas]
   syncPolicy:
     automated:
       enabled: true
       prune: true
       selfHeal: true
     syncOptions:
+      - RespectIgnoreDifferences=true
       - CreateNamespace=true
       - ServerSideApply=true
