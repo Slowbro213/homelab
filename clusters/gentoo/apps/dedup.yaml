@@ -18,11 +18,19 @@ spec:
     server: https://kubernetes.default.svc
     namespace: dedup
 
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: pipeline
+      namespace: dedup
+      jsonPointers: [/spec/replicas]
   syncPolicy:
     automated:
       enabled: true
       prune: true
       selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true
 ---
 # Its databases, its photo store, its limits and its Ingress.
 apiVersion: argoproj.io/v1alpha1

@@ -18,6 +18,7 @@ resources:
   - ingress.yaml
   - postgres.yaml
   - nats.yaml
+  - pipeline-scale.yaml
   - qdrant.yaml
   - neo4j.yaml
   - store.yaml

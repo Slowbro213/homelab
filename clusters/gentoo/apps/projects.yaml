@@ -347,6 +347,8 @@ spec:
       namespace: dedup
   clusterResourceWhitelist: []
   namespaceResourceWhitelist:
+    - group: keda.sh
+      kind: ScaledObject
     - group: ""
       kind: ConfigMap
     - group: ""

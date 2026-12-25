@@ -1,0 +1,38 @@
+# Only the KEDA operator can reach this unauthenticated monitoring port.
+apiVersion: v1
+kind: Service
+metadata:
+  name: nats-monitor
+spec:
+  selector:
+    app.kubernetes.io/name: nats
+  ports:
+    - name: http
+      port: 8222
+      targetPort: monitor
+---
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: pipeline
+spec:
+  scaleTargetRef:
+    name: pipeline
+  minReplicaCount: 0
+  maxReplicaCount: 1
+  pollingInterval: 5
+  cooldownPeriod: 300
+  initialCooldownPeriod: 300
+  advanced:
+    restoreToOriginalReplicaCount: true
+  triggers:
+    # DEDUPE_WORK uses WorkQueue retention. Its count covers queued and
+    # unacknowledged messages across all 128 partitions. Results are retained
+    # for replay and must never be counted here. Require the retention mode
+    # in the lookup so a missing or changed stream fails the metric.
+    - type: metrics-api
+      metadata:
+        url: "http://nats-monitor.dedup.svc.cluster.local:8222/jsz?accounts=true&streams=true&config=true"
+        valueLocation: 'account_details.#(name=="$G").stream_detail.#(name=="DEDUPE_WORK")#|#(config.retention=="workqueue").state.messages'
+        targetValue: "1"
+        activationTargetValue: "0"
