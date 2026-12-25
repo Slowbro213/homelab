@@ -461,6 +461,12 @@ check_storage() {
         unknown)
           if [ "$pvc" = "-" ]; then
             record WARN "longhorn-vol/$name" "unknown/$state, no bound PVC - orphaned volume, safe-to-review candidate for cleanup"
+          elif [[ $state == detached && $pvc == pgadmin-data ]] &&
+               jq -e --arg pv "$name" 'any(.items[]; .metadata.namespace == "pgadmin" and
+                 .metadata.name == "pgadmin-data" and .spec.volumeName == $pv and .status.phase == "Bound")' <<<"$pvcj" >/dev/null &&
+               jq -e 'any(.items[]; .metadata.namespace == "pgadmin" and
+                 .metadata.name == "pgadmin" and .spec.replicas == 0)' <<<"${DATA[ctl:deploy_json]}" >/dev/null; then
+            record INFO "longhorn-vol/$name" "detached ($pvc) - pgAdmin is scaled to zero"
           else
             record WARN "longhorn-vol/$name" "unknown/$state ($pvc)"
           fi
