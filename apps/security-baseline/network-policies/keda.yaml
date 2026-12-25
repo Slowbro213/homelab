@@ -1,0 +1,69 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: keda
+  namespace: keda
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: keda-operator-metrics-apiserver
+      ports: [{port: 9666}]
+    # The aggregated API is reached from the control plane.
+    - from:
+        - ipBlock: {cidr: 192.168.1.31/32}
+        - ipBlock: {cidr: 10.42.0.0/32}
+        - ipBlock: {cidr: 10.42.0.1/32}
+      ports: [{port: 6443}]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels: {k8s-app: kube-dns}
+      ports: [{protocol: UDP, port: 53}, {protocol: TCP, port: 53}]
+    - to:
+        - ipBlock: {cidr: 10.43.0.1/32}
+        - ipBlock: {cidr: 192.168.1.31/32}
+      ports: [{port: 443}, {port: 6443}]
+    - to:
+        - podSelector:
+            matchLabels: {app: keda-operator}
+      ports: [{port: 9666}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: read-dedup-backlog
+  namespace: keda
+spec:
+  podSelector:
+    matchLabels: {app: keda-operator}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: dedup}
+          podSelector:
+            matchLabels: {app.kubernetes.io/name: nats}
+      ports: [{port: 8222}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-keda-monitor
+  namespace: dedup
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: nats}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: keda}
+          podSelector:
+            matchLabels: {app: keda-operator}
+      ports: [{port: 8222}]

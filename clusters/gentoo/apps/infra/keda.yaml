@@ -1,0 +1,43 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keda
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: keda
+  source:
+    repoURL: https://kedacore.github.io/charts
+    chart: keda
+    targetRevision: 2.21.2
+    helm:
+      valuesObject:
+        watchNamespace: dedup
+        rbac:
+          enabledCustomScaledRefKinds: false
+        webhooks:
+          enabled: false
+        resources:
+          operator:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          metricServer:
+            requests: {cpu: 10m, memory: 48Mi}
+            limits: {memory: 192Mi}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: keda
+  ignoreDifferences:
+    - group: apiregistration.k8s.io
+      kind: APIService
+      name: v1beta1.external.metrics.k8s.io
+      jsonPointers: [/spec/caBundle]
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
+      - RespectIgnoreDifferences=true
