@@ -7,7 +7,7 @@ spec:
   ingressClassName: tailscale
   defaultBackend:
     service:
-      name: pgadmin
+      name: pgadmin-wake
       port:
         number: 80
   tls:
