@@ -23,6 +23,27 @@ spec:
               name: graph
               labels:
                 sablierapp.dev/enable: "true"
+        # EndpointSlice readiness can precede service routing on this node.
+        # Check the same Bolt address the migration uses before it runs.
+        - target: {kind: Deployment, name: graph}
+          patch: |-
+            - op: add
+              path: /spec/template/spec/initContainers/0
+              value:
+                name: wait-for-bolt
+                image: docker.io/library/alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+                command:
+                  - /bin/sh
+                  - -ec
+                  - |
+                    until nc -z -w 2 neo4j 7687; do sleep 1; done
+                resources:
+                  requests: {cpu: 2m, memory: 4Mi}
+                  limits: {memory: 24Mi}
+                securityContext:
+                  allowPrivilegeEscalation: false
+                  readOnlyRootFilesystem: true
+                  capabilities: {drop: [ALL]}
         # KEDA controls the worker. A native sidecar blocks its startup until
         # graph and Neo4j are ready and renews both sessions until it exits.
         - target: {kind: Deployment, name: pipeline}
