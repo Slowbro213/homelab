@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: wake
+  namespace: argocd
+spec:
+  project: wake
+  source:
+    repoURL: https://github.com/Slowbro213/homelab.git
+    targetRevision: main
+    path: apps/wake
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true

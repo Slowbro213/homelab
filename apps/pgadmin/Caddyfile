@@ -31,3 +31,49 @@
 		}
 	}
 }
+
+# Internal listeners can only renew one predefined session each. Keep the
+# management API on loopback and discard both client headers and its JSON.
+(session) {
+	reverse_proxy 127.0.0.1:10000 {
+		method GET
+		rewrite /api/strategies/blocking?names=deployment_{args[0]}_{args[1]}_1&session_duration={args[2]}
+		header_up -*
+		@ready {
+			status 200
+			header X-Sablier-Session-Status ready
+		}
+		handle_response @ready {
+			respond 204
+		}
+		handle_response {
+			respond "Service is starting. Please retry." 503
+		}
+	}
+}
+
+:8101 {
+	import session chess chess 30m
+}
+:8102 {
+	import session website website 60m
+}
+:8103 {
+	import session programmingclub programmingclub-web 30m
+}
+:8104 {
+	import session monitoring monitoring-grafana 30m
+}
+:8105 {
+	import session argocd argocd-server 30m
+}
+
+# Graph runs migrations on startup. Wait for Bolt before starting graph,
+# and let graph expire first. Pipeline and HTTP share these same timers.
+:8106 {
+	forward_auth 127.0.0.1:10000 {
+		uri /api/strategies/blocking?names=statefulset_dedup_neo4j_1&session_duration=35m
+		header_up -*
+	}
+	import session dedup graph 30m
+}

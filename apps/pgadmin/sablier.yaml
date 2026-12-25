@@ -129,3 +129,19 @@ spec:
                     - path: namespace
                       fieldRef:
                         fieldPath: metadata.namespace
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: wake-sessions
+  namespace: pgadmin
+spec:
+  selector:
+    app.kubernetes.io/name: pgadmin-wake
+  ports:
+    - {name: chess, port: 8101}
+    - {name: website, port: 8102}
+    - {name: programmingclub, port: 8103}
+    - {name: grafana, port: 8104}
+    - {name: argocd, port: 8105}
+    - {name: dedup, port: 8106}

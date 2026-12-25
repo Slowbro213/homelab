@@ -1,0 +1,21 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:{$LISTEN_PORT} {
+	# Clone just a GET with no client credentials or request body. The
+	# listener fixes the workload and timeout independently of the request.
+	forward_auth wake-sessions.pgadmin.svc.cluster.local:{$SESSION_PORT} {
+		uri /wake
+		header_up -*
+	}
+	@grpc header_regexp Content-Type ^application/grpc([+;]|$)
+	reverse_proxy @grpc h2c://{$BACKEND}:80 {
+		header_up X-Forwarded-Proto https
+	}
+	reverse_proxy {$BACKEND}:80 {
+		header_up X-Forwarded-Proto https
+	}
+}

@@ -147,3 +147,56 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-wake-sessions
+  namespace: pgadmin
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: pgadmin-wake}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: chess}
+          podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [http-wake]}
+      ports: [{port: 8101}]
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: website}
+          podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [http-wake]}
+      ports: [{port: 8102}]
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: programmingclub}
+          podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [http-wake]}
+      ports: [{port: 8103}]
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: monitoring}
+          podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [http-wake]}
+      ports: [{port: 8104}]
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: argocd}
+          podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [http-wake]}
+      ports: [{port: 8105}]
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: dedup}
+          podSelector:
+            matchExpressions:
+              - {key: app.kubernetes.io/name, operator: In, values: [http-wake, pipeline]}
+      ports: [{port: 8106}]
