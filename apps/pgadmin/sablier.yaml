@@ -100,7 +100,13 @@ spec:
             - name: proxy
               mountPath: /etc/caddy
               readOnly: true
+            - name: caddy-data
+              mountPath: /data/caddy
       volumes:
+        # Caddy stores its instance ID here even with TLS terminated at Tailscale.
+        - name: caddy-data
+          emptyDir:
+            sizeLimit: 8Mi
         - name: proxy
           configMap:
             name: pgadmin-proxy
