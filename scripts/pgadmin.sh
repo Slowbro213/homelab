@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# pgAdmin is an on-demand, single-instance UI. Scaling down retains pgadmin-data.
+# Sablier starts pgAdmin on a visit and adopts manual starts for idle expiry.
+# A manual stop retains pgadmin-data. A new request will wake it again.
 set -euo pipefail
 
 case "${1:-}" in

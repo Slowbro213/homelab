@@ -3,8 +3,10 @@ kind: Deployment
 metadata:
   name: pgadmin
   namespace: pgadmin
+  labels:
+    sablierapp.dev/enable: "true"
 spec:
-  # Start stopped on a fresh install. Use scripts/pgadmin.sh start or stop.
+  # Sablier wakes this Deployment on demand. Argo CD ignores only its scale.
   replicas: 0
   strategy:
     # pgAdmin applies forward-only SQLite migrations at startup. Never overlap

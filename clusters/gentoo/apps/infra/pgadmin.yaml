@@ -14,7 +14,7 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: pgadmin
-  # scripts/pgadmin.sh owns the running state. Keep all other fields in Git.
+  # Sablier owns the running state. Keep all other fields in Git.
   ignoreDifferences:
     - group: apps
       kind: Deployment

@@ -1,0 +1,33 @@
+{
+	admin off
+	persist_config off
+	auto_https off
+}
+
+:8080 {
+	# A browser navigation can display a waiting page. Hold other requests
+	# until readiness so API calls and form submissions retain their bodies.
+	@page {
+		method GET
+		header Accept *text/html*
+	}
+	vars strategy blocking
+	vars @page strategy dynamic
+
+	# Only the cloned preflight goes to Sablier. Its URL is independent of
+	# the incoming query, and it receives no pgAdmin credentials.
+	reverse_proxy 127.0.0.1:10000 {
+		method GET
+		rewrite /api/strategies/{vars.strategy}?names=deployment_pgadmin_pgadmin_1
+		header_up -*
+		@ready {
+			status 200
+			header X-Sablier-Session-Status ready
+		}
+		handle_response @ready {
+			reverse_proxy pgadmin.pgadmin.svc.cluster.local:80 {
+				header_up X-Forwarded-Proto https
+			}
+		}
+	}
+}

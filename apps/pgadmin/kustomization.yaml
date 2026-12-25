@@ -5,3 +5,12 @@ resources:
   - pvc.yaml
   - deployment.yaml
   - service.yaml
+  - sablier-rbac.yaml
+  - sablier.yaml
+configMapGenerator:
+  - name: pgadmin-proxy
+    namespace: pgadmin
+    files: [Caddyfile]
+  - name: pgadmin-theme
+    namespace: pgadmin
+    files: [pgadmin.html]
