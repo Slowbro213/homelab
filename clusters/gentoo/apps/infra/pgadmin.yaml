@@ -14,6 +14,14 @@ spec:
   destination:
     server: https://kubernetes.default.svc
     namespace: pgadmin
+  # scripts/pgadmin.sh owns the running state. Keep all other fields in Git.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: pgadmin
+      namespace: pgadmin
+      jsonPointers:
+        - /spec/replicas
   syncPolicy:
     automated:
       enabled: true
@@ -21,3 +29,4 @@ spec:
       selfHeal: true
     syncOptions:
       - ServerSideApply=true
+      - RespectIgnoreDifferences=true

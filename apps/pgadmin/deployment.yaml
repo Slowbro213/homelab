@@ -4,7 +4,8 @@ metadata:
   name: pgadmin
   namespace: pgadmin
 spec:
-  replicas: 1
+  # Start stopped on a fresh install. Use scripts/pgadmin.sh start or stop.
+  replicas: 0
   strategy:
     # pgAdmin applies forward-only SQLite migrations at startup. Never overlap
     # old and new versions against the same ReadWriteOnce data volume.
@@ -96,7 +97,7 @@ spec:
           resources:
             requests:
               cpu: 50m
-              memory: 192Mi
+              memory: 256Mi
             limits:
               memory: 512Mi
           volumeMounts:

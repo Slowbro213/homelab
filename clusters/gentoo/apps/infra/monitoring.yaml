@@ -38,6 +38,16 @@ spec:
         kubelet:
           serviceMonitor:
             cAdvisorInterval: 60s
+            metricRelabelings:
+              # Keep the chart's storage bucket filter when overriding this list.
+              - action: drop
+                sourceLabels: [__name__, le]
+                regex: '(csi_operations|storage_operation_duration)_seconds_bucket;(0.25|2.5|15|25|120|600)(\.0)?'
+              # K3s also serves API server histograms on the kubelet endpoint.
+              # Keep these buckets on the dedicated apiserver scrape.
+              - action: drop
+                sourceLabels: [__name__]
+                regex: 'apiserver_request_(sli_duration_seconds|duration_seconds|body_size_bytes)_bucket|etcd_request_duration_seconds_bucket'
 
         kubeApiServer:
           serviceMonitor:
