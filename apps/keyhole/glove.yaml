@@ -92,12 +92,22 @@ spec:
       expression: object.spec.replicas >= 3 && object.spec.replicas <= 5
     - message: A version is a number of up to 4 digits, or broken.
       expression: variables.after["glovebox/version"].matches("^([0-9]{1,4}|broken)$")
+    # Argo CD doesn't undo a change to a field that Git doesn't mention, like `paused`. So
+    # this has to name all of them.
     - message: Glove may only change the number of lamps and their version.
       expression: >-
         object.spec.template.spec == oldObject.spec.template.spec
         && object.spec.template.metadata.labels == oldObject.spec.template.metadata.labels
+        && object.spec.template.metadata.?finalizers == oldObject.spec.template.metadata.?finalizers
         && object.spec.strategy == oldObject.spec.strategy
-        && object.metadata.labels == oldObject.metadata.labels
+        && object.spec.?paused == oldObject.spec.?paused
+        && object.spec.?minReadySeconds == oldObject.spec.?minReadySeconds
+        && object.spec.?progressDeadlineSeconds == oldObject.spec.?progressDeadlineSeconds
+        && object.spec.?revisionHistoryLimit == oldObject.spec.?revisionHistoryLimit
+        && object.metadata.?labels == oldObject.metadata.?labels
+        && object.metadata.?annotations == oldObject.metadata.?annotations
+        && object.metadata.?finalizers == oldObject.metadata.?finalizers
+        && object.metadata.?ownerReferences == oldObject.metadata.?ownerReferences
         && variables.after.size() == variables.before.size()
         && variables.after.all(k, k == "glovebox/version" || (k in variables.before && variables.after[k] == variables.before[k]))
 ---
