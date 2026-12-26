@@ -248,8 +248,7 @@ spec:
   # less-trusted app repo) deploy Secrets/Deployments into ANY namespace, including
   # sensitive ones like vault/argocd. Scoped to the namespaces the two current
   # frontend apps actually use; add a new namespace here when onboarding another one.
-  # (Eight now: programmingclub, cntdwn, spyal, photocheck, chess, ghosts, website and
-  # homelab-web.)
+  # (Seven now: programmingclub, cntdwn, spyal, photocheck, chess, ghosts and website.)
   sourceRepos:
     - https://git.thanaspapa.com/thanas-papa/*
     - https://github.com/Slowbro213/homelab.git
@@ -268,8 +267,6 @@ spec:
       namespace: ghosts
     - server: https://kubernetes.default.svc
       namespace: website
-    - server: https://kubernetes.default.svc
-      namespace: homelab-web
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace

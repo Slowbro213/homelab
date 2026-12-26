@@ -253,8 +253,9 @@ manifests are here in `apps/website`, and there is no `.argocd-source-*.yaml`. I
 image updater sets the digest on the live `website` Application (`write-back-method: argocd`), which git doesn't show.
 The bare domain has its own record and tunnel route, next to `local.tunnel_hostnames`.
 
-`homelab.thanaspapa.com` comes from the Gitea repo `homelab-web` and is deployed the same way, from `apps/homelab-web`.
-Its page talks to `keyhole`, which is split over three apps:
+`homelab.thanaspapa.com` doesn't run here. It's a Worker with nothing but files, which Cloudflare builds from the GitHub
+repo `homelab-web` on every push. Its DNS record comes with the Worker, so it's not in `external/cloudflare`; only the
+rule `website_plain_pages` is. The page talks to `keyhole`, which is split over three apps:
 
 - `keyhole` is the programs, from `deploy/k8s` in keyhole's Gitea repo: `keyhole` answers visitors and has no token,
   `lookout` looks at the cluster, and `glove` does what visitors wish.
