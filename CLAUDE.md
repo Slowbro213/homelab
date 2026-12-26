@@ -253,6 +253,21 @@ manifests are here in `apps/website`, and there is no `.argocd-source-*.yaml`. I
 image updater sets the digest on the live `website` Application (`write-back-method: argocd`), which git doesn't show.
 The bare domain has its own record and tunnel route, next to `local.tunnel_hostnames`.
 
+`homelab.thanaspapa.com` comes from the Gitea repo `homelab-web` and is deployed the same way, from `apps/homelab-web`.
+Its page talks to `keyhole`, which is split over three apps:
+
+- `keyhole` is the programs, from `deploy/k8s` in keyhole's Gitea repo: `keyhole` answers visitors and has no token,
+  `lookout` looks at the cluster, and `glove` does what visitors wish.
+- `glovebox` is what they may break, from `deploy/glovebox` in the same repo: three pods called `lamp`. Expect them to be
+  deleted, released and scaled at any time. Argo CD ignores the annotation `glovebox/version` and reverts the rest.
+- `keyhole-rights` is `apps/keyhole` here: the accounts and rights of `lookout` and `glove`, and the
+  `ValidatingAdmissionPolicy` that keeps `glove` from changing more than the version and the number of lamps. The quotas
+  and network rules around them are in `apps/security-baseline`. Strangers hold the other end of this, so read
+  "Why strangers may use it" in keyhole's README before widening any of it.
+
+`glovebox-gate` never has a pod. Visitors send dry runs there, and its quota of 0 stops anything else. To take the button
+away, set `glove` to 0 replicas in keyhole's repo; the page says that it's off and goes on without it.
+
 Dedup is split over two apps. `dedup` is its five programs, from `deploy/k8s` in its own Gitea repo.
 Its workflows write `.argocd-source-dedup.yaml` there; the Rust pipeline has one of its own.
 `dedup-stores` is `apps/dedup` here: the databases, the photo store, the Ingress and the daily limits,
