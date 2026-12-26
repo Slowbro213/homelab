@@ -35,7 +35,6 @@ resources:
   - network-policies/glovebox.yaml
   - network-policies/dedup.yaml
   - network-policies/keda.yaml
-  - network-policies/website.yaml
   - resource-limits/cntdwn.yaml
   - resource-limits/programmingclub.yaml
   - resource-limits/spyal.yaml

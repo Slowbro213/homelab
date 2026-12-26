@@ -5,7 +5,6 @@ Run the kubectl commands on the control plane. A zero replica count is healthy f
 | Workload | Wakes on | Idle period | Awake replicas |
 | --- | --- | --- | --- |
 | pgAdmin | Tailscale | 15 min | 1 |
-| Website | HTTP | 60 min | 2 |
 | Chess | HTTP | 30 min | 2 |
 | Programming Club web | HTTP on either hostname | 30 min | 1 |
 | Grafana | Tailscale or LAN UI/API | 30 min | 1 |

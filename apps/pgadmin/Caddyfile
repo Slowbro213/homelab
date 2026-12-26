@@ -55,9 +55,6 @@
 :8101 {
 	import session chess chess 30m
 }
-:8102 {
-	import session website website 60m
-}
 :8103 {
 	import session programmingclub programmingclub-web 30m
 }

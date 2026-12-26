@@ -248,14 +248,11 @@ frontend repos with this pattern; it was removed (commit `45560d8`) — if asked
 frontend app, look at `cntdwn.yaml` and `programmingclub.yaml` as the closest live references
 instead.
 
-The website, `thanaspapa.com`, comes from the private Gitea repo `cv-website`. Argo CD can't read that, so its
-manifests are here in `apps/website`, and there is no `.argocd-source-*.yaml`. Its workflow moves the tag `main`, and the
-image updater sets the digest on the live `website` Application (`write-back-method: argocd`), which git doesn't show.
-The bare domain has its own record and tunnel route, next to `local.tunnel_hostnames`.
-
-`homelab.thanaspapa.com` doesn't run here. It's a Worker with nothing but files, which Cloudflare builds from the GitHub
-repo `homelab-web` on every push. Its DNS record comes with the Worker, so it's not in `external/cloudflare`; only the
-rule `website_plain_pages` is. The page talks to `keyhole`, which is split over three apps:
+`thanaspapa.com` and `homelab.thanaspapa.com` don't run here, so that they're online when the homelab isn't. Each is a
+Worker with nothing but files, which Cloudflare builds from the GitHub repos `cv-website` and `homelab-web` on every push.
+Their DNS records come with the Workers, so they're not in `external/cloudflare`; only the redirect from `www` and the
+rule `website_plain_pages` are. What they ask for while somebody reads them is here: `ghosts`, for the lobby of the
+first one, and `keyhole`, which is split over three apps:
 
 - `keyhole` is the programs, from `deploy/k8s` in keyhole's Gitea repo: `keyhole` answers visitors and has no token,
   `lookout` looks at the cluster, and `glove` does what visitors wish.
@@ -544,11 +541,7 @@ the workstation; unlike `clusters/`, committing them deploys nothing.
 
 - `external/cloudflare` — the `thanaspapa.com` zone settings, DNS records, the `gentoo` tunnel's
   ingress routes, the chess Access app and policy, the two `vault-kms` rulesets, the website's `www`
-  redirect and page settings, and the three R2 backup buckets. Not the website's cache rule
-  (`website_cache`, phase `http_request_cache_settings`): the API token may not read or write cache rules,
-  so a plan with it fails. It was made through the API on 2026-12-24, says "cache everything on
-  `thanaspapa.com`, respect the origin for both TTLs", and can move here once the token has the zone
-  permission Cache Rules: Edit. Not the
+  redirect and page settings, and the three R2 backup buckets. Not the
   tunnel object or its token (Vault), not the `kms` record or the Worker (wrangler, in
   `vault-kms-worker`), and nothing for `curepharm.org` (unrelated site in the same account).
 - `external/tailscale` — the tailnet policy (`policy.hujson`) and DNS preferences. Not devices

@@ -167,13 +167,6 @@ spec:
       ports: [{port: 8101}]
     - from:
         - namespaceSelector:
-            matchLabels: {kubernetes.io/metadata.name: website}
-          podSelector:
-            matchExpressions:
-              - {key: app.kubernetes.io/name, operator: In, values: [http-wake]}
-      ports: [{port: 8102}]
-    - from:
-        - namespaceSelector:
             matchLabels: {kubernetes.io/metadata.name: programmingclub}
           podSelector:
             matchExpressions:

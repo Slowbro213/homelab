@@ -141,7 +141,6 @@ spec:
     app.kubernetes.io/name: pgadmin-wake
   ports:
     - {name: chess, port: 8101}
-    - {name: website, port: 8102}
     - {name: programmingclub, port: 8103}
     - {name: grafana, port: 8104}
     - {name: argocd, port: 8105}
