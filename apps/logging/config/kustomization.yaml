@@ -2,3 +2,10 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - loki-ruler-rules.yaml
+  - log-window.yaml
+# Its name ends with a hash of what's in it, so a new question also starts a new pod.
+configMapGenerator:
+  - name: log-window
+    namespace: logging
+    files:
+      - nginx.conf=log-window.conf

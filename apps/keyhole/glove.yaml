@@ -16,6 +16,10 @@ rules:
   - apiGroups: [""]
     resources: [pods]
     verbs: [list, watch, delete]
+  # What Kubernetes writes down about the lamps. Visitors get to read it.
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [list, watch]
   - apiGroups: [apps]
     resources: [deployments]
     verbs: [list, watch]

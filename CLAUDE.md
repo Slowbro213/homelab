@@ -234,6 +234,10 @@ be archived for 30 minutes, no base backup for 3 days, and missing Postgres metr
 Loki's ruler evaluates alerts on logs, from `apps/logging/config/loki-ruler-rules.yaml`: `WifiFirmwareCrash` and
 `PostgresLoginFailures` (a user's password rejected for 10 minutes, longer than a rotation takes).
 
+`log-window` in the same folder is an nginx in front of Loki that only knows the six questions in `log-window.conf`, and only
+keyhole's `lookout` can reach it. Strangers read some of the answers on homelab.thanaspapa.com, so see "Why strangers may
+use it" in keyhole's README before adding a question. Keep to plain words in there: a `.*` made Loki take ten seconds.
+
 ## CI/CD for application repos
 
 This repo has no CI workflows of its own. Application source repos (frontends, tools) run their

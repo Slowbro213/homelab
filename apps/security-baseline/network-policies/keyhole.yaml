@@ -51,7 +51,8 @@ spec:
       ports:
         - { protocol: TCP, port: 8082 }
 ---
-# Lookout asks Kubernetes and Prometheus, and tells keyhole. Nobody may connect to it.
+# Lookout asks Kubernetes, Prometheus and the window in front of the logs, and tells keyhole.
+# Nobody may connect to it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -111,6 +112,17 @@ spec:
               app.kubernetes.io/name: prometheus
       ports:
         - { protocol: TCP, port: 9090 }
+    # A few of the logs. The window only knows a list of questions, and Loki itself isn't
+    # reachable from here.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: logging
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: log-window
+      ports:
+        - { protocol: TCP, port: 8090 }
 ---
 # Glove asks keyhole what visitors wish, and Kubernetes to do it. Nobody may connect to
 # it either.

@@ -1,6 +1,7 @@
 # Lookout looks at things for the terminal on the website and for
 # homelab.thanaspapa.com. This is all that its token is good for. Strangers see what it
-# sees, so think twice before adding to it.
+# sees, so think twice before adding to it. It reads a few of the logs too, but not with its
+# token: the questions are in apps/logging/config/log-window.conf.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
