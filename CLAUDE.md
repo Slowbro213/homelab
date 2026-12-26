@@ -264,6 +264,8 @@ Its page talks to `keyhole`, which is split over three apps:
   `ValidatingAdmissionPolicy` that keeps `glove` from changing more than the version and the number of lamps. The quotas
   and network rules around them are in `apps/security-baseline`. Strangers hold the other end of this, so read
   "Why strangers may use it" in keyhole's README before widening any of it.
+- Prometheus ignores the pods in `glovebox` (`scrapeClasses` in `clusters/gentoo/apps/infra/monitoring.yaml`), because
+  one stranger could otherwise fill its memory with new ones.
 
 `glovebox-gate` never has a pod. Visitors send dry runs there, and its quota of 0 stops anything else. To take the button
 away, set `glove` to 0 replicas in keyhole's repo; the page says that it's off and goes on without it.

@@ -267,6 +267,15 @@ spec:
             scrapeInterval: 60s
             retention: 7d
             retentionSize: 8GB
+            # Visitors of homelab.thanaspapa.com replace the pods in the glovebox all day.
+            # Each new one would add about 150 series, which stay in memory for hours.
+            scrapeClasses:
+              - name: default
+                default: true
+                metricRelabelings:
+                  - action: drop
+                    sourceLabels: [namespace, pod]
+                    regex: glovebox;lamp-.+
             resources:
               requests:
                 cpu: 100m
