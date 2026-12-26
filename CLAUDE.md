@@ -267,8 +267,8 @@ Its page talks to `keyhole`, which is split over three apps:
 - Prometheus ignores the pods in `glovebox` (`scrapeClasses` in `clusters/gentoo/apps/infra/monitoring.yaml`), because
   one stranger could otherwise fill its memory with new ones.
 
-`glovebox-gate` never has a pod. Visitors send dry runs there, and its quota of 0 stops anything else. To take the button
-away, set `glove` to 0 replicas in keyhole's repo; the page says that it's off and goes on without it.
+`glovebox-gate` never has a pod. Visitors send dry runs there, and its quota of 0 stops anything else. To keep visitors
+from breaking anything, set `glove` to 0 replicas in keyhole's repo; the page says so and goes on without it.
 
 Dedup is split over two apps. `dedup` is its five programs, from `deploy/k8s` in its own Gitea repo.
 Its workflows write `.argocd-source-dedup.yaml` there; the Rust pipeline has one of its own.
