@@ -1,0 +1,34 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  # What visitors of homelab.thanaspapa.com may break. The name must stay `glovebox`,
+  # for the reason in keyhole.yaml: the workflow writes .argocd-source-glovebox.yaml.
+  name: glovebox
+  namespace: argocd
+spec:
+  project: keyhole
+
+  source:
+    repoURL: https://git.thanaspapa.com/thanas-papa/keyhole.git
+    targetRevision: main
+    path: deploy/glovebox
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: glovebox
+
+  # Visitors release a new version by changing this. Whatever else they do gets undone,
+  # which is one of the things they can try.
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: lamp
+      namespace: glovebox
+      jsonPointers: [/spec/template/metadata/annotations/glovebox~1version]
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true

@@ -1,0 +1,54 @@
+# Visitors want 3 to 5 lamps. A release needs one more for a while, and the ones that
+# are on their way out count, too.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: few-lamps
+  namespace: glovebox
+spec:
+  hard:
+    pods: "8"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-resource-limits
+  namespace: glovebox
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 10m
+        memory: 16Mi
+      default:
+        cpu: 200m
+        memory: 32Mi
+      max:
+        cpu: 200m
+        memory: 32Mi
+---
+# Visitors read this name when a pod gets past all the other guards.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: nobody-stays
+  namespace: glovebox-gate
+spec:
+  hard:
+    pods: "0"
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: default-resource-limits
+  namespace: glovebox-gate
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: 10m
+        memory: 32Mi
+      default:
+        memory: 64Mi
+      max:
+        memory: 128Mi

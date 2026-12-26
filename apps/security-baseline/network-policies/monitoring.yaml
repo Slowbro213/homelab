@@ -481,3 +481,51 @@ spec:
       ports:
         - protocol: TCP
           port: 9093
+---
+# Keyhole's lookout sees which pods run where, and how the machines have been, for
+# homelab.thanaspapa.com.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-kube-state-metrics-ingress-from-lookout
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: kube-state-metrics
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keyhole
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: lookout
+      ports:
+        - protocol: TCP
+          port: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-prometheus-ingress-from-lookout
+  namespace: monitoring
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: prometheus
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keyhole
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: lookout
+      ports:
+        - protocol: TCP
+          port: 9090

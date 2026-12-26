@@ -1,7 +1,8 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 
-# Only what keyhole may do. Its Deployments are in its own repo, which can't
-# create accounts or rights.
+# Only what keyhole's programs may do. Their Deployments are in keyhole's own repo,
+# which can't create accounts or rights.
 resources:
   - lookout.yaml
+  - glove.yaml

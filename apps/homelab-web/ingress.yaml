@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: homelab-web
+  namespace: homelab-web
+  labels:
+    app.kubernetes.io/name: homelab-web
+spec:
+  # No tls block: Cloudflare terminates TLS at the tunnel and reaches Traefik over
+  # plain HTTP, like the other apps. /lamp on this host belongs to the glovebox, see
+  # deploy/glovebox in keyhole's repo.
+  ingressClassName: traefik
+  rules:
+    - host: homelab.thanaspapa.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: homelab-web
+                port:
+                  name: http

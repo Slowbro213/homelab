@@ -1,0 +1,110 @@
+# Glove does what visitors of homelab.thanaspapa.com wish: with the lamps in `glovebox`,
+# and nowhere else. This is all that its token is good for. Strangers use it, so think
+# twice before adding to it.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: glove
+  namespace: keyhole
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: glove
+  namespace: glovebox
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list, watch, delete]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [list, watch]
+  # Rights only know whole objects. The policy below says what it may change about it.
+  - apiGroups: [apps]
+    resources: [deployments]
+    resourceNames: [lamp]
+    verbs: [patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: glove
+  namespace: glovebox
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: glove
+subjects:
+  - kind: ServiceAccount
+    name: glove
+    namespace: keyhole
+---
+# Visitors can show a pod to the guards. That's always a dry run, and if it weren't,
+# the quota in resource-limits/glovebox.yaml has no room for any pod.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: glove
+  namespace: glovebox-gate
+rules:
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [create]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: glove
+  namespace: glovebox-gate
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: glove
+subjects:
+  - kind: ServiceAccount
+    name: glove
+    namespace: keyhole
+---
+# The API server checks this itself. A Kyverno policy would have put its webhook in
+# front of every Deployment in the cluster, and those are what wakes sleeping apps.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: glove-changes-little
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [apps]
+        apiVersions: [v1]
+        resources: [deployments]
+        operations: [UPDATE]
+  matchConditions:
+    - name: only-glove
+      expression: request.userInfo.username == "system:serviceaccount:keyhole:glove"
+  variables:
+    - name: before
+      expression: oldObject.spec.template.metadata.annotations
+    - name: after
+      expression: object.spec.template.metadata.annotations
+  validations:
+    - message: There may be 3 to 5 lamps.
+      expression: object.spec.replicas >= 3 && object.spec.replicas <= 5
+    - message: A version is a number of up to 4 digits, or broken.
+      expression: variables.after["glovebox/version"].matches("^([0-9]{1,4}|broken)$")
+    - message: Glove may only change the number of lamps and their version.
+      expression: >-
+        object.spec.template.spec == oldObject.spec.template.spec
+        && object.spec.template.metadata.labels == oldObject.spec.template.metadata.labels
+        && object.spec.strategy == oldObject.spec.strategy
+        && object.metadata.labels == oldObject.metadata.labels
+        && variables.after.size() == variables.before.size()
+        && variables.after.all(k, k == "glovebox/version" || (k in variables.before && variables.after[k] == variables.before[k]))
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: glove-changes-little
+spec:
+  policyName: glove-changes-little
+  validationActions: [Deny]

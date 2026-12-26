@@ -102,14 +102,23 @@ spec:
       namespace: pgadmin
     - server: https://kubernetes.default.svc
       namespace: velero
-    # Only for the rights of its lookout, in apps/keyhole.
+    # Only for the rights of lookout and glove, in apps/keyhole.
     - server: https://kubernetes.default.svc
       namespace: keyhole
+    - server: https://kubernetes.default.svc
+      namespace: glovebox
+    - server: https://kubernetes.default.svc
+      namespace: glovebox-gate
   clusterResourceWhitelist:
     - group: admissionregistration.k8s.io
       kind: MutatingWebhookConfiguration
     - group: admissionregistration.k8s.io
       kind: ValidatingWebhookConfiguration
+    # What glove may change, in apps/keyhole.
+    - group: admissionregistration.k8s.io
+      kind: ValidatingAdmissionPolicy
+    - group: admissionregistration.k8s.io
+      kind: ValidatingAdmissionPolicyBinding
     - group: apiextensions.k8s.io
       kind: CustomResourceDefinition
     - group: cert-manager.io
@@ -239,7 +248,8 @@ spec:
   # less-trusted app repo) deploy Secrets/Deployments into ANY namespace, including
   # sensitive ones like vault/argocd. Scoped to the namespaces the two current
   # frontend apps actually use; add a new namespace here when onboarding another one.
-  # (Seven now: programmingclub, cntdwn, spyal, photocheck, chess, ghosts and website.)
+  # (Eight now: programmingclub, cntdwn, spyal, photocheck, chess, ghosts, website and
+  # homelab-web.)
   sourceRepos:
     - https://git.thanaspapa.com/thanas-papa/*
     - https://github.com/Slowbro213/homelab.git
@@ -258,6 +268,8 @@ spec:
       namespace: ghosts
     - server: https://kubernetes.default.svc
       namespace: website
+    - server: https://kubernetes.default.svc
+      namespace: homelab-web
   clusterResourceWhitelist:
     - group: ""
       kind: Namespace
@@ -298,6 +310,9 @@ spec:
   destinations:
     - server: https://kubernetes.default.svc
       namespace: keyhole
+    # The lamps that visitors may break.
+    - server: https://kubernetes.default.svc
+      namespace: glovebox
   clusterResourceWhitelist: []
   namespaceResourceWhitelist:
     - group: ""
@@ -393,6 +408,8 @@ spec:
       kind: ServiceAccount
     - group: ""
       kind: LimitRange
+    - group: ""
+      kind: ResourceQuota
     - group: networking.k8s.io
       kind: NetworkPolicy
     - group: secrets.hashicorp.com

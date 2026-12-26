@@ -2,7 +2,7 @@
 # ============================================================
 # Namespace: keyhole
 # ============================================================
-# These are here and not in keyhole's repo because strangers use its terminal.
+# These are here and not in keyhole's repo because strangers use it.
 
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -15,8 +15,8 @@ spec:
     - Ingress
     - Egress
 ---
-# Visitors come through Traefik, and readings from lookout. Keyhole itself connects
-# to nothing, not even DNS.
+# Visitors come through Traefik, readings from lookout, and glove fetches what visitors
+# wish. Keyhole itself connects to nothing, not even DNS.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -44,8 +44,14 @@ spec:
               app.kubernetes.io/name: lookout
       ports:
         - { protocol: TCP, port: 8081 }
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: glove
+      ports:
+        - { protocol: TCP, port: 8082 }
 ---
-# Lookout asks Kubernetes and tells keyhole. Nobody may connect to it.
+# Lookout asks Kubernetes and Prometheus, and tells keyhole. Nobody may connect to it.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -76,6 +82,67 @@ spec:
         - { protocol: TCP, port: 53 }
     # The Kubernetes API, and the endpoint behind it. Some CNIs enforce policy on the
     # post-NAT destination.
+    - to:
+        - ipBlock:
+            cidr: 10.43.0.1/32
+      ports:
+        - { protocol: TCP, port: 443 }
+    - to:
+        - ipBlock:
+            cidr: 192.168.1.0/24
+      ports:
+        - { protocol: TCP, port: 6443 }
+    # What runs where, and how the machines are.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: kube-state-metrics
+      ports:
+        - { protocol: TCP, port: 8080 }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: prometheus
+      ports:
+        - { protocol: TCP, port: 9090 }
+---
+# Glove asks keyhole what visitors wish, and Kubernetes to do it. Nobody may connect to
+# it either.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-from-glove
+  namespace: keyhole
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: glove
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: keyhole
+      ports:
+        - { protocol: TCP, port: 8082 }
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # The Kubernetes API, for the same reason twice as above.
     - to:
         - ipBlock:
             cidr: 10.43.0.1/32

@@ -270,6 +270,35 @@ metadata:
     pod-security.kubernetes.io/audit: restricted
     pod-security.kubernetes.io/warn: restricted
 ---
+# Strangers may break what's in here, see apps/keyhole/glove.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: glovebox
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+# And here they can show a pod to the guards. No pod ever gets in.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: glovebox-gate
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homelab-web
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
 apiVersion: v1
 kind: Namespace
 metadata:

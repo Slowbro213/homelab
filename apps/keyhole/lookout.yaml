@@ -1,5 +1,6 @@
-# Lookout counts things for the terminal on the website. This is all that its token
-# is good for. Strangers use that terminal, so think twice before adding to it.
+# Lookout looks at things for the terminal on the website and for
+# homelab.thanaspapa.com. This is all that its token is good for. Strangers see what it
+# sees, so think twice before adding to it.
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -41,6 +42,32 @@ metadata:
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
+  name: keyhole-lookout
+subjects:
+  - kind: ServiceAccount
+    name: lookout
+    namespace: keyhole
+---
+# What Argo CD has deployed and when. Lookout only passes on the names that are on
+# keyhole's list.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: keyhole-lookout
+  namespace: argocd
+rules:
+  - apiGroups: [argoproj.io]
+    resources: [applications]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: keyhole-lookout
+  namespace: argocd
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
   name: keyhole-lookout
 subjects:
   - kind: ServiceAccount

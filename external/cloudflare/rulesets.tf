@@ -67,10 +67,10 @@ resource "cloudflare_ruleset" "config" {
 
   rules = [{
     ref         = "website_plain_pages"
-    description = "website: no analytics script or rewritten email links"
+    description = "websites: no analytics script or rewritten email links"
     action      = "set_config"
     enabled     = true
-    expression  = "(http.host eq \"${local.zone_name}\")"
+    expression  = "(http.host in {\"${local.zone_name}\" \"homelab.${local.zone_name}\"})"
     action_parameters = {
       disable_rum       = true
       email_obfuscation = false
