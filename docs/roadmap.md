@@ -13,6 +13,7 @@ Future work for the `gentoo` cluster. Add an entry when a project comes up, then
 | Vault configuration as code | Done 2026-12-15, with one-hour tokens and a daily snapshot to R2 ([spec](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)). | Test a restore from a daily snapshot. |
 | Single sign-on for admin dashboards | Done 2026-12-15 ([spec](superpowers/specs/2026-12-15-vault-as-code-and-sso-design.md)). | Decide whether Gitea and Zot also need a group restriction. |
 | Secret rotation with Vault | Database credentials done 2026-12-15 ([spec](superpowers/specs/2026-12-15-vault-database-credentials-design.md)). | Check the first scheduled rotation on 2026-12-21, then decide on Redis and pgAdmin. |
+| Kubernetes API audit log | Live since 2026-12-31, alerts on trial ([spec](superpowers/specs/2026-12-31-kube-audit-log-design.md)). | On 2027-01-04, sort out false alarms and set the alerts to critical. |
 | Private file sharing with Hoodik | Paused 2026-12-16 as a possible future project. Design outlined, not approved. | Approve or change the outline below, then write the spec. |
 | Jellyfin media server | Paused 2026-12-16 as a possible future project. | Get a USB drive for the media, then test GPU transcoding on cachyos. |
 

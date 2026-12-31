@@ -31,3 +31,93 @@ data:
             annotations:
               summary: "Postgres keeps rejecting the password of {{ $labels.user_name }}"
               description: "Logins have failed for 10m, longer than a password rotation takes. Compare the user and password in the application's Secret with Postgres. For credentials from Vault, force a sync of its VaultDynamicSecret."
+  kube-audit.yaml: |
+    groups:
+      - name: kube-audit
+        rules:
+          - alert: KubeAuditLogStopped
+            expr: |
+              absent_over_time({job="kube-audit"}[15m])
+            for: 0m
+            labels:
+              severity: critical
+              namespace: logging
+            annotations:
+              summary: "No Kubernetes audit events for 15m"
+              description: "The API server on cachyos writes them to /var/log/kubernetes/audit.log and Alloy sends them to Loki. Until they arrive again, no other alert about API access can fire."
+          - alert: KubeAdminFromElsewhere
+            expr: |
+              sum by (user, src) (count_over_time({job="kube-audit"} |= "system:masters" | json user="user.username", src="sourceIPs" | src !~ `\["(127\.0\.0\.1|192\.168\.1\.31)"(,"(127\.0\.0\.1|192\.168\.1\.31)")*\]` [5m])) > 0
+            for: 0m
+            labels:
+              severity: warning
+              namespace: kube-system
+            annotations:
+              summary: "Cluster admin credentials used from {{ $labels.src }}"
+              description: "{{ $labels.user }} is only ever used on cachyos itself. If this wasn't you, the kubeconfig has been copied: find what it did in Loki with {job=\"kube-audit\"} and that address."
+          - alert: KubeGuardrailChanged
+            expr: |
+              sum by (user, verb, resource, name, namespace) (count_over_time({job="kube-audit"} |~ `"resource":"(roles|rolebindings|clusterroles|clusterrolebindings|networkpolicies|clusterpolicies|policies|policyexceptions|validatingpolicies|mutatingpolicies|validatingadmissionpolicies|validatingadmissionpolicybindings|mutatingadmissionpolicies|mutatingadmissionpolicybindings|validatingwebhookconfigurations|mutatingwebhookconfigurations|namespaces)"` | json user="user.username", verb="verb", uri="requestURI", resource="objectRef.resource", sub="objectRef.subresource", name="objectRef.name", namespace="objectRef.namespace", code="responseStatus.code" | verb =~ "create|update|patch|delete|deletecollection" | code < 400 | sub = "" | uri !~ `.*[?&]dryRun=.*` | user !~ `system:(apiserver|k3s-supervisor|k3s-controller|kube-controller-manager)|system:serviceaccount:(argocd:argocd-application-controller|cert-manager:cert-manager-cainjector|cnpg-system:(cnpg-operator-cloudnative-pg|plugin-barman-cloud)|keda:keda-operator|kube-system:(clusterrole-aggregation-controller|generic-garbage-collector|namespace-controller|helm-traefik|helm-traefik-crd)|kyverno:kyverno-(admission|background|cleanup)-controller)` [5m])) > 0
+            for: 0m
+            labels:
+              severity: warning
+            annotations:
+              summary: "{{ $labels.user }}: {{ $labels.verb }} {{ $labels.resource }} {{ $labels.name }}"
+              description: "Permissions, network rules, admission policies and namespaces only change through Argo CD and a few controllers. Argo CD reverts edits to what is in Git, but not something new."
+          - alert: KubeSecretAccessUnexpected
+            expr: |
+              sum by (user, verb, resource, name, namespace, code) (count_over_time({job="kube-audit"} |~ `"resource":"(secrets|serviceaccounts)"` | json user="user.username", verb="verb", resource="objectRef.resource", sub="objectRef.subresource", name="objectRef.name", namespace="objectRef.namespace", code="responseStatus.code" | (resource = "secrets" or sub = "token") | user != "" | user !~ `system:(admin|apiserver|k3s-supervisor|k3s-controller|kube-controller-manager|node:cachyos|node:registry\.gentoo\.lan)|system:serviceaccount:(argocd:argocd-(application-controller|applicationset-controller|dex-server|image-updater|notifications-controller|redis|server)|authentik:authentik|cert-manager:(cert-manager|cert-manager-cainjector|cert-manager-webhook|trust-manager)|cnpg-system:(cnpg-operator-cloudnative-pg|plugin-barman-cloud)|databases:postgres-ha|keda:keda-operator|kube-system:(generic-garbage-collector|namespace-controller|helm-traefik|helm-traefik-crd|traefik)|kyverno:kyverno-(admission|background|cleanup)-controller|longhorn-system:longhorn-service-account|monitoring:monitoring-(grafana|kube-prometheus-operator)|tailscale:(operator|proxies)|vault-secrets-operator:vault-secrets-operator-controller-manager|velero:velero-server)` [5m])) > 0
+            for: 0m
+            labels:
+              severity: warning
+            annotations:
+              summary: "{{ $labels.user }} tried to {{ $labels.verb }} {{ $labels.resource }} {{ $labels.name }}"
+              description: "The answer was {{ $labels.code }}. This account doesn't normally touch secrets or tokens. If a new version of its program does, add it to this rule; otherwise find out who has its token."
+          - alert: KubeExecUnexpected
+            expr: |
+              sum by (user, resource, sub, name, namespace, code) (count_over_time({job="kube-audit"} |~ `"subresource":"(exec|attach|portforward|proxy|ephemeralcontainers)"` | json user="user.username", resource="objectRef.resource", sub="objectRef.subresource", name="objectRef.name", namespace="objectRef.namespace", code="responseStatus.code" | user !~ `system:admin|` [5m])) > 0
+            for: 0m
+            labels:
+              severity: warning
+            annotations:
+              summary: "{{ $labels.user }}: {{ $labels.sub }} on {{ $labels.resource }} {{ $labels.name }}"
+              description: "The answer was {{ $labels.code }}. No program in this cluster opens shells or tunnels into pods, only the administrator on cachyos does."
+          - alert: KeyholeOutOfBounds
+            expr: |
+              sum by (user, verb, resource, name, namespace) (count_over_time({job="kube-audit"} |= "system:serviceaccount:keyhole:" |~ `"authorization.k8s.io/decision":"forbid"|glove-changes-little` | json user="user.username", verb="verb", resource="objectRef.resource", name="objectRef.name", namespace="objectRef.namespace" | user =~ "system:serviceaccount:keyhole:.+" [5m])) > 0
+            for: 0m
+            labels:
+              severity: warning
+            annotations:
+              summary: "{{ $labels.user }} was refused: {{ $labels.verb }} {{ $labels.resource }} {{ $labels.name }}"
+              description: "Strangers can reach this account through homelab.thanaspapa.com, and its programs never ask for more than they may. Set glove or lookout to 0 replicas in keyhole's repo if it goes on. Harmless when k3s restarted in the same minute."
+          - alert: KubeAnonymousAccess
+            expr: |
+              sum by (verb, uri, src) (count_over_time({job="kube-audit"} |= "system:anonymous" | json user="user.username", verb="verb", uri="requestURI", src="sourceIPs", code="responseStatus.code" | user = "system:anonymous" | code < 400 [5m])) > 0
+            for: 0m
+            labels:
+              severity: warning
+              namespace: kube-system
+            annotations:
+              summary: "The Kubernetes API answered {{ $labels.src }} without a login"
+              description: "It was {{ $labels.verb }} {{ $labels.uri }}. k3s refuses everything without a login by default, so its settings have changed."
+          - alert: KubeDenialBurst
+            expr: |
+              sum by (user) (count_over_time({job="kube-audit"} |= `"authorization.k8s.io/decision":"forbid"` | json user="user.username" [5m])) > 20
+            for: 2m
+            labels:
+              severity: warning
+              namespace: kube-system
+            annotations:
+              summary: "{{ $labels.user }} keeps asking for what it may not do"
+              description: "{{ $value }} requests were forbidden in 5m. Either a program is missing a permission or somebody is trying out its token."
+          - alert: KubeLoginsRejected
+            expr: |
+              sum by (src) (count_over_time({job="kube-audit"} |= `"code":401` | json src="sourceIPs", code="responseStatus.code" | code = 401 [5m])) > 5
+            for: 10m
+            labels:
+              severity: warning
+              namespace: kube-system
+            annotations:
+              summary: "The Kubernetes API keeps rejecting logins from {{ $labels.src }}"
+              description: "For 10m, longer than a restart of k3s takes. Something there has an expired token or no valid one."

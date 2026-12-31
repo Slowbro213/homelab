@@ -240,6 +240,13 @@ that the primary and another standby are healthy, then delete the broken one's P
 Loki's ruler evaluates alerts on logs, from `apps/logging/config/loki-ruler-rules.yaml`: `WifiFirmwareCrash` and
 `PostgresLoginFailures` (a user's password rejected for 10 minutes, longer than a rotation takes).
 
+The Kubernetes API audit log is `{job="kube-audit"}` in Loki, for 7 days. cachyos writes it to `/var/log/kubernetes/audit.log`
+(`nixos/modules/k3s-audit.nix`, deployed by hand) and Alloy ships it. Run `nix build .#checks.x86_64-linux.k3s-audit` in `nixos/`
+before changing the policy: k3s doesn't start with an invalid one. The command line of every `kubectl exec` ends up in it, so
+never put a secret in one. A new program that reads secrets, changes RBAC or edits network policies has to be added to the matching rule
+in `kube-audit.yaml` (`loki-ruler-rules.yaml`). Most of its alerts are on trial at `severity: warning` until 2027-01-04. Design:
+`docs/superpowers/specs/2026-12-31-kube-audit-log-design.md`.
+
 `log-window` in the same folder is an nginx in front of Loki that only knows the six questions in `log-window.conf`, and only
 keyhole's `lookout` can reach it. Strangers read some of the answers on homelab.thanaspapa.com, so see "Why strangers may
 use it" in keyhole's README before adding a question. Keep to plain words in there: a `.*` made Loki take ten seconds.

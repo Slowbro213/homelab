@@ -6,6 +6,7 @@ resources:
   - prometheus-rule-node-down.yaml
   - prometheus-rule-vault.yaml
   - prometheus-rule-backup.yaml
+  - prometheus-rule-kube-audit.yaml
   - prometheus-rule-postgres.yaml
   - prometheus-rule-rustfs.yaml
   - prometheus-watchdog.yaml

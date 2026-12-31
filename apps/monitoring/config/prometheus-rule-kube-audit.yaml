@@ -1,0 +1,22 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: kube-audit
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: kube-audit
+      rules:
+        - alert: KubeAuditWriteErrors
+          expr: |
+            sum(increase(apiserver_audit_error_total[10m])) > 0
+            or
+            count((apiserver_audit_error_total > 0) unless apiserver_audit_error_total offset 10m) > 0
+          labels:
+            severity: critical
+            namespace: kube-system
+          annotations:
+            summary: "The API server can't write its audit log"
+            description: "Events of the last 10m are missing from /var/log/kubernetes/audit.log on cachyos. Check whether the disk is full and who owns the file (root:systemd-journal, 0640)."
