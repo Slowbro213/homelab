@@ -28,12 +28,19 @@ spec:
                 hostPath:
                   path: /var/log/journal
                   type: Directory
+              - name: kube-audit
+                hostPath:
+                  path: /var/log/kubernetes
+                  type: DirectoryOrCreate
 
         alloy:
           mounts:
             extra:
               - name: journal
                 mountPath: /var/log/journal
+                readOnly: true
+              - name: kube-audit
+                mountPath: /var/log/kubernetes
                 readOnly: true
 
           extraEnv:
@@ -130,6 +137,56 @@ spec:
                   source_labels = ["__journal__systemd_unit"]
                   target_label  = "unit"
                 }
+              }
+
+              local.file_match "kube_audit" {
+                path_targets = [{
+                  __path__ = "/var/log/kubernetes/audit.log",
+                  job      = "kube-audit",
+                }]
+              }
+
+              loki.source.file "kube_audit" {
+                targets    = local.file_match.kube_audit.targets
+                forward_to = [loki.process.kube_audit.receiver]
+              }
+
+              loki.process "kube_audit" {
+                stage.json {
+                  expressions = {
+                    received = "requestReceivedTimestamp",
+                    started  = "stage == 'ResponseStarted' && responseStatus.code != `401` && !contains(`[\"exec\", \"attach\", \"portforward\", \"proxy\"]`, objectRef.subresource || '')",
+                    routine  = "starts_with(user.username || '', 'system:serviceaccount:') && contains(`[\"get\", \"list\", \"watch\"]`, verb) && (responseStatus.code || `0`) < `400` && objectRef.resource != 'secrets' && !contains(`[\"exec\", \"attach\", \"portforward\", \"proxy\"]`, objectRef.subresource || '')",
+                  }
+                }
+
+                stage.timestamp {
+                  source = "received"
+                  format = "RFC3339Nano"
+                }
+
+                stage.drop {
+                  older_than          = "1h"
+                  drop_counter_reason = "reread_after_restart"
+                }
+
+                stage.drop {
+                  source              = "started"
+                  expression          = "^true$"
+                  drop_counter_reason = "response_started"
+                }
+
+                stage.drop {
+                  source              = "routine"
+                  expression          = "^true$"
+                  drop_counter_reason = "routine_read"
+                }
+
+                stage.label_drop {
+                  values = ["filename"]
+                }
+
+                forward_to = [loki.write.default.receiver]
               }
 
               loki.write "default" {
