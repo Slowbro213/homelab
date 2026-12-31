@@ -228,8 +228,14 @@ alert on a VaultStaticSecret's `SecretSynced` condition: it stays `False` after 
 once syncing has recovered. Use `Healthy`/`Ready`.
 
 Postgres is scraped through `apps/postgres/podmonitor.yaml`, because the PodMonitor CNPG creates lacks the
-`release: monitoring` label. `prometheus-rule-postgres.yaml` raises three critical alerts: WAL waiting to
-be archived for 30 minutes, no base backup for 3 days, and missing Postgres metrics.
+`release: monitoring` label. `prometheus-rule-postgres.yaml` raises five critical alerts: WAL waiting to
+be archived for 30 minutes, no base backup for 3 days, missing Postgres metrics, an instance not ready for 30 minutes,
+and a replication slot more than 1 GiB behind.
+
+A broken standby fills the disks of the healthy instances, because its replication slot keeps their WAL (about 4.5 GB a
+day). On 2026-12-31 `postgres-ha-9`, diverged since the 12-27 power-up, had left them under 3% free. The fix is to check
+that the primary and another standby are healthy, then delete the broken one's PVC and pod. `max_slot_wal_keep_size`
+(10 GB) now limits what a slot can hold.
 
 Loki's ruler evaluates alerts on logs, from `apps/logging/config/loki-ruler-rules.yaml`: `WifiFirmwareCrash` and
 `PostgresLoginFailures` (a user's password rejected for 10 minutes, longer than a rotation takes).
