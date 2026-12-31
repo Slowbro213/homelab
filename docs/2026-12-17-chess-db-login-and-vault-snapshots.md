@@ -4,7 +4,7 @@ Found and fixed on 2026-12-17. These were two separate problems. Times are UTC.
 
 | Problem | Impact | Fix |
 | --- | --- | --- |
-| Chess logged in to Postgres with a deleted user | No database for chess from 2026-12-16 17:26 to 12-17 08:17 | Forced sync, and a 7-day lease (`d0ac27a`) |
+| Chess logged in to Postgres with a deleted user | No database for chess from 2026-12-16 17:26 to 12-17 08:17 | Forced sync and a 7-day lease (`d0ac27a`) |
 | The `vault-snapshot` CronJob failed on 12-16 and 12-17 | No Vault backup in R2 with the database engine until 12-17 08:23 | The Vault login is retried (`19d1a21`) |
 | Nothing reported the first problem | It was found by chance, 15 hours later | Alert `PostgresLoginFailures` (`dc34042`) |
 
@@ -19,7 +19,7 @@ The Secret `chess/chess-db` held one temporary user, and the Vault Secrets Opera
 
 | Time | Event |
 | --- | --- |
-| 12-15 17:23:55 | VSO's Vault token for chess was revoked, as a test |
+| 12-15 17:23:55 | VSO's Vault token for chess was revoked as a test |
 | 12-15 17:26:38 | A sync was forced. VSO's request got a 403, `invalid token` |
 | 12-15 17:26:40.79 | VSO logged in again |
 | 12-15 17:26:40.93 | First user created. VSO recorded this lease in the resource's status and renewed it from then on |
@@ -33,8 +33,8 @@ The event had expired by the time of the investigation.
 
 It can happen again whenever VSO has to log in again. The 14 earlier credential requests of that day show no such pair.
 
-Everything looked healthy because the lease VSO tracked was fine, `/healthz` of chess doesn't ask the database, and no
-alert covered it.
+Everything looked healthy because the lease VSO tracked was fine, chess's `/healthz` endpoint doesn't query the
+database, and no alert covered the failure.
 
 ### Fix
 

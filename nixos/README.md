@@ -29,10 +29,10 @@ deploys) is unaffected by this.
 ## Remote install (destructive — migration window only)
 
 ⚠️ Both nodes are WiFi-only. `nixos-anywhere`'s default kexec installer only brings up
-ethernet (DHCP) — it has no WiFi driver/firmware or WPA credentials baked in, so the SSH
+Ethernet (DHCP) — it has no WiFi driver/firmware or WPA credentials baked in, so the SSH
 session it relies on will drop the moment it kexecs unless the installer image itself is
 built with the node's WiFi stack included. **Decision (user-approved): install over WiFi,
-no ethernet dongle.** This requires building a custom kexec installer image per host via
+no Ethernet dongle.** This requires building a custom kexec installer image per host via
 `nixos-anywhere --kexec <path>` (see `nixos-anywhere`'s `docs/howtos/custom-kexec.md`),
 combining `nixos-images`' `kexec-installer` module with:
 - the host's WiFi driver/firmware (cachyos: `rtw88_8822ce`/`rtw88_8822c`/`rtw88_pci`
@@ -52,9 +52,9 @@ soon-to-be-wiped current OS.
 
 Only run this AFTER the migration backup phase (Velero + Vault snapshot) is complete.
 
-Per host (`<host>` = `cachyos` or `tux`, `<ip>` its address, currently reachable as root or
-via a rescue environment). First seed the machine's SSH host identity so sops can decrypt on
-first boot:
+For each host, use `cachyos` or `tux` for `<host>` and its address for `<ip>`. The host must
+be reachable as root or through a rescue environment. First, seed the machine's SSH host
+identity so sops can decrypt on first boot:
 
 ```bash
 cd nixos

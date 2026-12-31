@@ -13,7 +13,7 @@ and Postgres from its own archive there. The steps below were run end to end on 
 | k3s datastore opens with the saved token | 138 Secrets, values readable | 16 s to ready |
 | Longhorn and Velero see the backups | 8 backup volumes, 1 Velero backup | 2 min |
 | Vault | Unsealed through the KMS Worker by itself. 36 KV secrets, 26 policies, mounts and auth methods identical to live (compared by hash) | 95 s |
-| MinIO | All three buckets present as at 22:43. KMS key encrypts and decrypts | 10 min (45 GB volume) |
+| MinIO | All three buckets were present as of 22:43. The KMS key encrypts and decrypts | 10 min (45 GB volume) |
 | Zot | A pod pulled `frontends/cntdwn` by its live digest through the restored registry | 1 min |
 | Gitea | `git fsck --full` passes on all 6 repositories. Commit counts equal live | 1 min |
 | Postgres | Recovered straight from `homelab-postgres`, with nothing else restored. All 373 tables (301,430 rows) equal live at the chosen point | 53 s |
@@ -41,7 +41,7 @@ weekly backup, up to a week.
   installed (cert-manager, Kyverno reports, VSO, ServiceMonitors). Read the errors; those are expected.
 - **`longhorn-replicated` volumes are `degraded` on one node.** They still attach. A second node
   rebuilds the replica.
-- **Vault's unseal uses the live KMS Worker**, and shares its rate limit (20 requests / 10 s per IP)
+- **Vault's unseal uses the live KMS Worker** and shares its rate limit (20 requests / 10 s per IP)
   with the live Vault when both run from the same address.
 
 ## Never restore
@@ -249,7 +249,7 @@ Check that the `begin_wal` file named in `backup.info` exists under `wals/`.
 
 #### Database passwords after a restore
 
-Not tested. If Postgres or Vault comes back from an older point than the other, Vault's passwords no longer match
+Not tested. If Postgres and Vault are restored to different points in time, Vault's passwords no longer match
 those in Postgres. Postgres keeps running, but applications can't log in. With both of them running:
 
 1. On the primary, as `postgres`, run `apps/vault/postgres-vault-role.sql`, then set any new password for the

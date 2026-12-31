@@ -28,7 +28,7 @@
 - Main Prometheus: CR `monitoring-kube-prometheus-prometheus`, pod `prometheus-monitoring-kube-prometheus-prometheus-0`, pod label `prometheus=monitoring-kube-prometheus-prometheus`, SA `monitoring-kube-prometheus-prometheus`, `ruleSelector`/`serviceMonitorSelector` both `{matchLabels: {release: monitoring}}`, currently on `registry.gentoo.lan` (tux) with its only Longhorn replica on tux.
 - Alerting block on the main CR: `alertmanagers: [{apiVersion: v2, name: monitoring-kube-prometheus-alertmanager, namespace: monitoring, pathPrefix: /, port: http-web}]`.
 - Node-exporter ServiceMonitor `monitoring-prometheus-node-exporter` has labels `app.kubernetes.io/name=prometheus-node-exporter`, `release=monitoring`; it yields `up{job="node-exporter", instance="192.168.1.25:9100"|"192.168.1.31:9100"}`.
-- The generated scrape config drops only `Failed|Succeeded` pods, not not-ready endpoints, so a dead node's target should stay and report `up=0` instead of disappearing (re-verified in Task 4 Step 3).
+- The generated scrape config drops only `Failed|Succeeded` pods and keeps endpoints that are unready, so a dead node's target should stay and report `up=0` instead of disappearing (re-verified in Task 4 Step 3).
 - NetworkPolicies in `apps/security-baseline/network-policies/monitoring.yaml` already cover any pod labelled `app.kubernetes.io/name: prometheus` (the operator sets this on every Prometheus pod): egress to `192.168.1.0/24:9100`, the API server, Alertmanager `:9093`, plus `allow-alertmanager-ingress-from-prometheus`. No NetworkPolicy change is expected; Task 2 verifies this.
 
 ## File Structure
@@ -457,7 +457,7 @@ ssh -F /dev/null -i ~/.ssh/id_ed25519 slowking@192.168.1.31 \
 
 Expected / actions:
 - If `vault-1` reports `"sealed": true`, tell the user. Unsealing is manual (CLAUDE.md "Recovery notes"); do not do it without them.
-- Orphan count: a clean poweroff usually leaves `0`. If it's non-zero, report it; cleanup follows the documented procedure, with the user's OK.
+- After a clean shutdown, the orphan count is usually `0`. If it's nonzero, report it. Cleanup follows the documented procedure with the user's approval.
 - `prometheus-watchdog-0` is still on `cachyos`, and the main Prometheus is back `Running` on `registry.gentoo.lan`.
 
 - [ ] **Step 7: Report the results**
