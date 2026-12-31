@@ -438,11 +438,11 @@ instead of a wall of raw output.
   both Vault replicas, and active Longhorn volumes recovered. A focused health pass had no
   failures. The full pass also reported fresh container restarts and Warning events from the
   worker's return; controllers reconciled and became ready, while event records may remain
-  until they age out. One unresolved data volume remains:
-  PV `pvc-8e3e7a51-be84-48d7-91c1-539a14cc8828` is `Released` with reclaim policy `Retain`,
-  detached, and belonged to the old `databases/postgres-ha-8` claim. Current Postgres instances
-  `4`, `7`, and `9` are healthy (3/3). Its Longhorn snapshot is not ready; treat this 20-GiB
-  volume as potentially valuable and do not delete it without verifying it is disposable.
+  until they age out. The old `postgres-ha-8` volume left from
+  then was deleted on 2026-12-31, after its WAL showed no data changes beyond the live timeline.
+- A detached Longhorn volume is not necessarily unused: `pgadmin-data` and `programmingclub-uploads` are detached
+  whenever their apps sleep. Only a volume whose PV is `Released` has lost its claim. Rebuilding a Postgres instance
+  leaves one behind, because `longhorn-rwo` retains volumes.
 
 ### Node configuration rollout verified 2026-10-21
 
@@ -464,8 +464,7 @@ instead of a wall of raw output.
   Six samples over five minutes after this rollout found no new restarts, Warning events,
   readiness failures, or attached-volume degradation; both Vault replicas stayed unsealed.
 - Prometheus had pre-existing `KubeCPUOvercommit` and `KubeMemoryOvercommit` warnings;
-  actual node use was below health-check thresholds. The retained old Postgres volume noted
-  above remains untouched. No secrets, credentials, or encryption keys were rotated.
+  actual node use was below health-check thresholds. No secrets, credentials, or encryption keys were rotated.
 
 ## Backups (Cloudflare R2)
 
@@ -482,7 +481,7 @@ at rest (owner's choice), so read access to the buckets is access to every secre
 - Postgres volumes are skipped (`velero-volume-policy`). Postgres archives its WAL continuously to the R2
   bucket `homelab-postgres` (store `postgres-ha-r2`, since 2026-12-15), with a base backup every two days
   and 30 days kept by Barman, so it loses about 5 minutes, not a week. Keep `gzip`, the only compression
-  tested with R2. The detached `postgres-ha-8` volume is not backed up.
+  tested with R2.
 - After pointing Postgres at a new archive, `CHECKPOINT` every instance before the first base backup, or that
   backup can't be restored (see the runbook). The old archive in MinIO was deleted on 2026-12-15, so
   point-in-time recovery reaches back to that day at most until 2027-01-14.
