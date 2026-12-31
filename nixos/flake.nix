@@ -44,5 +44,8 @@
           modules = [ ./restore-test/vm.nix ];
         };
       };
+
+      checks.${system}.k3s-audit =
+        nixpkgs.legacyPackages.${system}.testers.runNixOSTest ./tests/k3s-audit.nix;
     };
 }

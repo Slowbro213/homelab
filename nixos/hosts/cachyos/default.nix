@@ -2,6 +2,7 @@
 {
   imports = [
     ../../modules/k3s-server.nix
+    ../../modules/k3s-audit.nix
     ../../modules/k3s-manifest-secrets.nix
     ../../modules/k3s-backup.nix
     ../../modules/laptop.nix

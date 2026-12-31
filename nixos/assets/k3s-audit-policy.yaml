@@ -1,0 +1,139 @@
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitManagedFields: true
+omitStages: [RequestReceived]
+rules:
+  - level: Metadata
+    resources:
+      - group: ""
+        resources:
+          - pods/exec
+          - pods/attach
+          - pods/portforward
+          - pods/proxy
+          - pods/ephemeralcontainers
+          - services/proxy
+          - nodes/proxy
+
+  - level: None
+    nonResourceURLs: ["/livez*", "/readyz*", "/healthz*", "/version"]
+
+  - level: Metadata
+    omitStages: [ResponseStarted]
+    userGroups: ["system:unauthenticated", "system:serviceaccounts:keyhole"]
+
+  - level: None
+    nonResourceURLs: ["/api", "/api/*", "/apis", "/apis/*", "/openapi/*", "/metrics", "/metrics/*"]
+
+  - level: None
+    resources:
+      - group: coordination.k8s.io
+        resources: [leases]
+      - group: ""
+        resources: [events]
+      - group: events.k8s.io
+        resources: [events]
+      - group: authentication.k8s.io
+      - group: authorization.k8s.io
+
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: [secrets, serviceaccounts/token]
+
+  - level: None
+    userGroups: ["system:nodes", "system:serviceaccounts"]
+    verbs: [update, patch]
+    resources:
+      - group: ""
+        resources: ["*/status"]
+      - group: apps
+        resources: ["*/status"]
+      - group: batch
+        resources: ["*/status"]
+      - group: policy
+        resources: ["*/status"]
+      - group: networking.k8s.io
+        resources: ["*/status"]
+      - group: apiextensions.k8s.io
+        resources: ["*/status"]
+      - group: apiregistration.k8s.io
+        resources: ["*/status"]
+      - group: admissionregistration.k8s.io
+        resources: ["*/status"]
+      - group: snapshot.storage.k8s.io
+        resources: ["*/status"]
+      - group: argoproj.io
+        resources: ["*/status"]
+      - group: argocd-image-updater.argoproj.io
+        resources: ["*/status"]
+      - group: autoscaling
+        resources: ["*/status"]
+      - group: barmancloud.cnpg.io
+        resources: ["*/status"]
+      - group: cert-manager.io
+        resources: ["*/status"]
+      - group: acme.cert-manager.io
+        resources: ["*/status"]
+      - group: trust.cert-manager.io
+        resources: ["*/status"]
+      - group: eventing.keda.sh
+        resources: ["*/status"]
+      - group: gateway.networking.k8s.io
+        resources: ["*/status"]
+      - group: keda.sh
+        resources: ["*/status"]
+      - group: kyverno.io
+        resources: ["*/status"]
+      - group: policies.kyverno.io
+        resources: ["*/status"]
+      - group: longhorn.io
+        resources: ["*/status"]
+      - group: monitoring.coreos.com
+        resources: ["*/status"]
+      - group: postgresql.cnpg.io
+        resources: ["*/status"]
+      - group: secrets.hashicorp.com
+        resources: ["*/status"]
+      - group: tailscale.com
+        resources: ["*/status"]
+      - group: velero.io
+        resources: ["*/status"]
+
+  - level: None
+    users:
+      - system:apiserver
+      - system:kube-controller-manager
+      - system:kube-scheduler
+      - system:kube-proxy
+      - system:k3s-controller
+      - system:k3s-supervisor
+      - k3s-cloud-controller-manager
+    verbs: [get, list, watch]
+
+  - level: None
+    userGroups:
+      - system:nodes
+      - system:serviceaccounts:argocd
+      - system:serviceaccounts:cert-manager
+      - system:serviceaccounts:cnpg-system
+      - system:serviceaccounts:databases
+      - system:serviceaccounts:falco
+      - system:serviceaccounts:keda
+      - system:serviceaccounts:kube-system
+      - system:serviceaccounts:kyverno
+      - system:serviceaccounts:logging
+      - system:serviceaccounts:longhorn-system
+      - system:serviceaccounts:monitoring
+      - system:serviceaccounts:tailscale
+      - system:serviceaccounts:vault-secrets-operator
+      - system:serviceaccounts:velero
+    verbs: [get, list, watch]
+
+  - level: Request
+    omitStages: [ResponseStarted]
+    verbs: [create, update, patch, delete, deletecollection]
+    resources:
+      - group: rbac.authorization.k8s.io
+
+  - level: Metadata
